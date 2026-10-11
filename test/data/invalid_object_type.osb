@@ -1,0 +1,4 @@
+[Events]
+//Storyboard Layer 0 (Background)
+Spirit,Background,Centre,"sb/bg.jpg",320,240
+ F,0,1000,2000,0,1

@@ -1,0 +1,74 @@
+[Events]
+//Background and Video events
+//Storyboard Layer 0 (Background)
+Sprite,Background,TopLeft,"new-beginnings.jpg",0,0
+Sprite,Background,Centre,"SB\omega tringle.jpg",320,0
+ F,0,-28,,1
+ S,0,-28,,0.4
+ MY,0,-28,4587,260,200
+ F,0,4587,,0
+ F,0,126433,,1
+ MY,0,127356,133818,280,200
+ F,0,133818,,0
+Sprite,Background,Centre,"SB\gray with a hole.png",320,240
+ F,0,-200,,0
+ F,0,-28,,1
+ C,0,-28,,$c3
+ S,30,-28,895,0,1
+ F,0,4587,,0
+ F,0,126433,,1
+ F,0,133818,,0
+Sprite,Background,CentreLeft,"SB\white.jpg",-107,240
+ F,0,-28,,1
+ C,0,-28,,$c3
+ V,30,-28,895,0.5,1,0,1
+ F,0,4587,,0
+Sprite,Background,CentreRight,"SB\white.jpg",747,240
+ F,0,-28,,1
+ C,0,-28,,$c3
+ V,30,-28,895,0.5,1,0,1
+ F,0,4587,,0
+Sprite,Background,TopCentre,"SB\white.jpg",320,0
+ F,0,-28,,1
+ C,0,-28,,$c3
+ V,30,-28,895,1,0.5,1,0
+ F,0,4587,,0
+Sprite,Background,BottomCentre,"SB\white.jpg",320,480
+ F,0,-28,,1
+ C,0,-28,,$c3
+ V,30,-28,895,1,0.5,1,0
+ F,0,4587,,0
+Sprite,Background,Centre,"SB\holy.png",320,240
+ F,0,-28,,1
+ S,0,-28,,0.45
+ F,0,4587,,0
+ F,0,126433,,1
+ F,0,133818,,0
+Sprite,Background,Centre,"SB\outline.png",320,240
+ F,0,-28,,1
+ S,30,-28,895,0,0.4910204
+ F,0,4587,,0
+ F,0,126433,,1
+ F,0,133818,,0
+Sprite,Background,Centre,"SB\rhy.png",320,400
+ S,0,129202,,0.45
+ F,0,129202,130125,0,1
+ MX,30,129202,130125,360,320
+ F,0,133818,,0
+Sprite,Background,Centre,"SB\bg.jpg",320,240
+ S,0,-28,,0.45
+ F,0,3664,4587,0,1
+ F,0,126433,129202,1,0
+Sprite,Background,TopCentre,"SB\box.png",320,85
+ S,0,5510,,0.4
+ F,0,5510,5741,0,1
+ F,0,17510,18433,1,0
+ F,0,35048,35279,0,1
+ F,0,53510,54433,1,0
+Sprite,Background,TopCentre,"SB\box2.png",320,85
+ F,0,84894,85818,0,1
+ S,0,85587,,0.4
+ F,0,97818,98741,1,0
+Sprite,Background,Centre,"SB\white.jpg",320,240
+ F,0,131972,133818,0,1
+ C,0,133818,,0,0,0

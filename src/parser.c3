@@ -1,0 +1,496 @@
+module storyboard_editor;
+
+import osb;
+import std::io;
+import std::io::path;
+import std::io::file;
+import std::collections::list;
+
+faultdef PARSER_ERROR;
+
+fn Storyboard*? parse(Path filePath)
+{
+	Storyboard* storyboard = mem::new(Storyboard);
+	storyboard.objects = mem::new(List{OsbObject*});
+	storyboard.objects.init(mem);
+	@pool()
+	{
+		char[] data    = file::load_temp(filePath)!;
+		String[] lines = ((String)data).tsplit("\n");
+
+		OsbObject* currentObject = null;
+		foreach (i, line : lines)
+		{
+			io::printn("Checking skippable line");
+			if (line[0] == '[' || line[0] == '/')
+			{
+				continue;
+			}
+
+			io::printn("Checking beginning of line and currentObject null");
+			if ((line[0] == '_' || line[0] == ' ') && currentObject == null)
+			{
+				return PARSER_ERROR~;
+			}
+
+			io::printn("Checking start of line");
+			if (line[0] != '_' && line[0] != ' ')
+			{
+				io::printn("Checking whether to add currentObject to storyboard list");
+				if (currentObject != null && currentObject.commands.len() > 0)
+				{
+					storyboard.objects.push(currentObject);
+				}
+				io::printn("Parsing object");
+				currentObject = parseObject(line)!;
+				continue;
+			}
+
+			io::printn("Parsing command");
+			List{Command*} commands = parseCommand(line)!;
+			currentObject.commands.add_all(&commands);
+		}
+	};
+
+	return storyboard;
+}
+
+fn List{Command*}? parseCommand(String line) // 1 line may contain multiple commands written in shorthand
+{
+	List{Command*} commands;
+	commands.init(tmem);
+
+	String[] split = line.split(tmem, ",");
+	assert(split.len > 1);
+
+	switch (split[0].trim().trim("_"))
+	{
+		case "F": parseFadeCommand(split, commands)!;
+		case "R": parseRotateCommand(split, commands)!;
+		case "S": parseScaleCommand(split, commands)!;
+		case "V": parseScaleVecCommand(split, commands)!;
+		case "M": parseMoveCommand(split, commands)!;
+		case "MX": parseMoveXCommand(split, commands)!;
+		case "MY": parseMoveYCommand(split, commands)!;
+		case "C": parseColorCommand(split, commands)!;
+		default: return PARSER_ERROR~;
+	}
+
+	return commands;
+}
+
+fn void? parseFadeCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 5);
+	assert(split[0].ends_with("F"));
+
+	Command baseCommand = { .type = CommandType.FADE };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 6)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		float startOpacity     = toFloat(split[4])!;
+		float endOpacity       = split.len == 5 ? startOpacity : toFloat(split[5])!;
+
+		resultCommand.cmd.fade = { .startOpacity = startOpacity, .endOpacity = endOpacity };
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 1; i++)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)(i - 4);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		float startOpacity = toFloat(split[i])!;
+		float endOpacity   = toFloat(split[i + 1])!;
+		currentCommand.cmd.fade = { .startOpacity = startOpacity, .endOpacity = endOpacity };
+		commands.push(currentCommand);
+	}
+}
+
+fn void? parseRotateCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 5);
+	assert(split[0].ends_with("R"));
+
+	Command baseCommand = { .type = CommandType.ROTATE };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 6)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		float startRotation    = toFloat(split[4])!;
+		float endRotation      = split.len == 5 ? startRotation : toFloat(split[5])!;
+
+		resultCommand.cmd.rotate = { .startRotation = startRotation, .endRotation = endRotation };
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 1; i++)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)(i - 4);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		float startRotation = toFloat(split[i])!;
+		float endRotation   = toFloat(split[i + 1])!;
+		currentCommand.cmd.rotate = { .startRotation = startRotation, .endRotation = endRotation };
+		commands.push(currentCommand);
+	}
+}
+
+fn void? parseScaleCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 5);
+	assert(split[0].ends_with("S"));
+
+	Command baseCommand = { .type = CommandType.SCALE };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 6)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		float startScale       = toFloat(split[4])!;
+		float endScale         = split.len == 5 ? startScale : toFloat(split[5])!;
+
+		resultCommand.cmd.scale = { .startScale = startScale, .endScale = endScale };
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 1; i++)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)(i - 4);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		float startScale = toFloat(split[i])!;
+		float endScale   = toFloat(split[i + 1])!;
+		currentCommand.cmd.scale = { .startScale = startScale, .endScale = endScale };
+		commands.push(currentCommand);
+	}
+}
+
+fn void? parseScaleVecCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 6);
+	assert(split.len % 2 == 0);
+	assert(split[0].ends_with("V"));
+
+	Command baseCommand = { .type = CommandType.SCALE_VEC };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 8)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		float startScaleX      = toFloat(split[4])!;
+		float startScaleY      = toFloat(split[5])!;
+		float endScaleX        = split.len == 6 ? startScaleX : toFloat(split[6])!;
+		float endScaleY        = split.len == 6 ? startScaleY : toFloat(split[7])!;
+
+		resultCommand.cmd.scaleVec = {
+			.startScaleX = startScaleX,
+			.startScaleY = startScaleY,
+			.endScaleX = endScaleX,
+			.endScaleY = endScaleY
+		};
+
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 4; i += 2)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)((i - 4) / 2);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		float startScaleX = toFloat(split[i])!;
+		float startScaleY = toFloat(split[i + 1])!;
+		float endScaleX   = toFloat(split[i + 2])!;
+		float endScaleY   = toFloat(split[i + 3])!;
+		currentCommand.cmd.scaleVec = {
+			.startScaleX = startScaleX,
+			.startScaleY = startScaleY,
+			.endScaleX = endScaleX,
+			.endScaleY = endScaleY
+		};
+		commands.push(currentCommand);
+	}
+}
+
+fn void? parseMoveXCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 5);
+	assert(split[0].ends_with("MX"));
+
+	Command baseCommand = { .type = CommandType.MOVE_X };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 6)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		float startX           = toFloat(split[4])!;
+		float endX             = split.len == 5 ? startX : toFloat(split[5])!;
+
+		resultCommand.cmd.moveX = { .startX = startX, .endX = endX };
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 1; i++)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)(i - 4);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		float startX = toFloat(split[i])!;
+		float endX   = toFloat(split[i + 1])!;
+		currentCommand.cmd.moveX = { .startX = startX, .endX = endX };
+		commands.push(currentCommand);
+	}
+}
+
+fn void? parseMoveYCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 5);
+	assert(split[0].ends_with("MY"));
+
+	Command baseCommand = { .type = CommandType.MOVE_Y };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 6)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		float startY           = toFloat(split[4])!;
+		float endY             = split.len == 5 ? startY : toFloat(split[5])!;
+
+		resultCommand.cmd.moveY = { .startY = startY, .endY = endY };
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 1; i++)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)(i - 4);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		float startY = toFloat(split[i])!;
+		float endY   = toFloat(split[i + 1])!;
+		currentCommand.cmd.moveY = { .startY = startY, .endY = endY };
+		commands.push(currentCommand);
+	}
+}
+
+fn void? parseMoveCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 6);
+	assert(split.len % 2 == 0);
+	assert(split[0].ends_with("M"));
+
+	Command baseCommand = { .type = CommandType.MOVE };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 8)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		float startX           = toFloat(split[4])!;
+		float startY           = toFloat(split[5])!;
+		float endX             = split.len == 6 ? startX : toFloat(split[6])!;
+		float endY             = split.len == 6 ? startY : toFloat(split[7])!;
+
+		resultCommand.cmd.move = {
+			.startPosition = { .x = startX, .y = startY },
+			.endPosition = { .x = endX, .y = endY }
+		};
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 4; i += 2)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)((i - 4) / 2);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		float startX = toFloat(split[i])!;
+		float startY = toFloat(split[i + 1])!;
+		float endX   = toFloat(split[i + 2])!;
+		float endY   = toFloat(split[i + 3])!;
+		currentCommand.cmd.move = {
+			.startPosition = { .x = startX, .y = startY },
+			.endPosition = { .x = endX, .y = endY }
+		};
+		commands.push(currentCommand);
+	}
+}
+
+fn void? parseColorCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len >= 7);
+	assert((split.len - 4) % 3 == 0);
+	assert(split[0].ends_with("C"));
+
+	Command baseCommand = { .type = CommandType.COLOR };
+	parseEasing(split, &baseCommand)!;
+	parseStartTimeEndTime(split, &baseCommand)!;
+
+	if (split.len <= 10)
+	{
+		Command* resultCommand = mem::new(Command, baseCommand);
+		char startR            = toChar(split[4])!;
+		char startG            = toChar(split[5])!;
+		char startB            = toChar(split[6])!;
+		char endR              = split.len == 7 ? startR : toChar(split[7])!;
+		char endG              = split.len == 7 ? startG : toChar(split[8])!;
+		char endB              = split.len == 7 ? startB : toChar(split[9])!;
+
+		resultCommand.cmd.color = {
+			.startColor = { .r = startR, .g = startG, .b = startB },
+			.endColor = { .r = endR, .g = endG, .b = endB }
+		};
+		commands.push(resultCommand);
+		return;
+	}
+
+	long timeDiff = baseCommand.endTime - baseCommand.startTime;
+	for (int i = 4; i < split.len - 6; i += 3)
+	{
+		Command* currentCommand = mem::new(Command, baseCommand);
+		long offset             = timeDiff * (long)((i - 4) / 3);
+		currentCommand.startTime += offset;
+		currentCommand.endTime += offset;
+
+		char startR = toChar(split[i])!;
+		char startG = toChar(split[i + 1])!;
+		char startB = toChar(split[i + 2])!;
+		char endR   = toChar(split[i + 3])!;
+		char endG   = toChar(split[i + 4])!;
+		char endB   = toChar(split[i + 5])!;
+
+		currentCommand.cmd.color = {
+			.startColor = { .r = startR, .g = startG, .b = startB },
+			.endColor = { .r = endR, .g = endG, .b = endB }
+		};
+		commands.push(currentCommand);
+	}
+}
+
+fn OsbObject*? parseObject(String line)
+{
+	OsbObject* obj = mem::new(OsbObject);
+	String[] split = line.tsplit(",");
+	if (split.len < 1)
+	{
+		return PARSER_ERROR~;
+	}
+
+	obj.type = (OsbObjectType::lookup_field(name, split[0]) ?? PARSER_ERROR~)!;
+	if ((obj.type == OsbObjectType.SPRITE && split.len != 6) || (obj.type == OsbObjectType.ANIMATION && split.len != 9))
+	{
+		return PARSER_ERROR~;
+	}
+
+	OsbObjectInfo info;
+	info.layer = (Layer::lookup_field(name, split[1]) ?? PARSER_ERROR~)!;
+	info.origin = (Origin::lookup_field(name, split[2]) ?? PARSER_ERROR~)!;
+	info.filePath = split[3];
+	info.initPos = ((Position) { .x = split[4].to_float(), .y = split[5].to_float() } ?? PARSER_ERROR~)!;
+
+	obj.commands = mem::new(List{Command*});
+	obj.commands.init(mem);
+
+	if (obj.type == OsbObjectType.SPRITE)
+	{
+		obj.obj.sprite = { .info = info };
+		return obj;
+	}
+
+	OsbAnimation animation = ((OsbAnimation) {
+		.info = info,
+		.frameCount = split[6].to_uint(),
+		.frameDelay = split[7].to_uint()
+	} ?? PARSER_ERROR~)!;
+	animation.loopType = (LoopType::lookup_field(name, split[8]) ?? PARSER_ERROR~)!;
+	obj.obj.animation = animation;
+
+	return obj;
+}
+
+fn void? parseParameterCommand(String[] split, List{Command*} commands)
+{
+	assert(split.len == 5);
+	assert(split[0].ends_with("P"));
+
+	Command* resultCommand = mem::new(Command);
+	parseEasing(split, resultCommand)!;
+	parseStartTimeEndTime(split, resultCommand)!;
+	resultCommand.type = CommandType.PARAMETER;
+
+	String trim              = split[4].trim();
+	ParameterType? parameter = trim.len == 1 ? ParameterType::lookup_field(name, trim[0]) : PARSER_ERROR~;
+
+	if (catch parameter)
+	{
+		return PARSER_ERROR~;
+	}
+
+	resultCommand.cmd.parameter = { .type = parameter };
+	commands.push(resultCommand);
+	return;
+}
+
+fn void? parseEasing(String[] split, Command* command)
+{
+	assert(split.len >= 2);
+	Easing easing = ((Easing)split[1].trim().to_int() ?? PARSER_ERROR~)!;
+	command.easing = easing;
+}
+
+fn void? parseStartTimeEndTime(String[] split, Command* command)
+{
+	assert(split.len >= 4);
+	long startTime = (split[2].trim().to_long() ?? PARSER_ERROR~)!;
+
+	String endTimeTrimmed = split[3].trim();
+	long endTime          = endTimeTrimmed.len == 0 ? startTime : (endTimeTrimmed.to_long() ?? PARSER_ERROR~)!;
+
+	command.startTime = startTime;
+	command.endTime = endTime;
+}
+
+fn float? toFloat(String num)
+{
+	return num.trim().to_float() ?? PARSER_ERROR~;
+}
+
+fn char? toChar(String num)
+{
+	return num.trim().to_char() ?? PARSER_ERROR~;
+}

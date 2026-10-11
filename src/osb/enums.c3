@@ -1,0 +1,94 @@
+module osb;
+
+enum Easing : int
+{
+	LINEAR,
+	OUT,
+	IN,
+	QUAD_IN,
+	QUAD_OUT,
+	QUAD_IN_OUT,
+	CUBIC_IN,
+	CUBIC_OUT,
+	CUBIC_IN_OUT,
+	QUART_IN,
+	QUART_OUT,
+	QUART_IN_OUT,
+	QUINT_IN,
+	QUINT_OUT,
+	QUINT_IN_OUT,
+	SINE_IN,
+	SINE_OUT,
+	SINE_IN_OUT,
+	EXPO_IN,
+	EXPO_OUT,
+	EXPO_IN_OUT,
+	CIRC_IN,
+	CIRC_OUT,
+	CIRC_IN_OUT,
+	ELASTIC_IN,
+	ELASTIC_OUT,
+	ELASTIC_HALF_OUT,
+	ELASTIC_QUARTER_OUT,
+	ELASTIC_IN_OUT,
+	BACK_IN,
+	BACK_OUT,
+	BACK_IN_OUT,
+	BOUNCE_IN,
+	BOUNCE_OUT,
+	BOUNCE_IN_OUT,
+}
+
+enum CommandType
+{
+	FADE,
+	MOVE,
+	MOVE_X,
+	MOVE_Y,
+	SCALE,
+	SCALE_VEC,
+	ROTATE,
+	COLOR,
+	PARAMETER
+}
+
+enum ParameterType : (char name)
+{
+	FLIP_HORIZONTAL { 'H' },
+	FLIP_VERTICAL   { 'V' },
+	ADDITIVE_COLOR  { 'A' }
+}
+
+enum Layer : (String name)
+{
+	BACKGROUND { "Background" },
+	FAIL       { "Fail" },
+	PASS       { "Pass" },
+	FOREGROUND { "Foreground" }
+}
+
+enum Origin : (String name)
+{
+	TOP_LEFT      { "TopLeft" },
+	CENTRE        { "Centre" },
+	CENTRE_LEFT   { "CentreLeft" },
+	TOP_RIGHT     { "TopRight" },
+	BOTTOM_CENTRE { "BottomCentre" },
+	TOP_CENTRE    { "TopCentre" },
+	CUSTOM        { "Custom" },
+	CENTRE_RIGHT  { "CentreRight" },
+	BOTTOM_LEFT   { "BottomLeft" },
+	BOTTOM_RIGHT  { "BottomRight" }
+}
+
+enum LoopType : (String name)
+{
+	LOOP_FOREVER { "LoopForever" },
+	LOOP_ONCE    { "LoopOnce" }
+}
+
+enum OsbObjectType : (String name)
+{
+	SPRITE    { "Sprite" },
+	ANIMATION { "Animation" }
+}

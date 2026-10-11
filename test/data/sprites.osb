@@ -1,0 +1,16 @@
+[Events]
+//Background and Video events
+//Storyboard Layer 0 (Background)
+Sprite,Background,Centre,"sb/bg.jpg",320,240
+ F,0,1000,2000,0,1
+//Storyboard Layer 1 (Fail)
+Sprite,Fail,TopLeft,"sb/fail.png",0,0
+ F,0,1000,2000,1,0
+//Storyboard Layer 2 (Pass)
+Sprite,Pass,BottomRight,"sb/pass.png",640,480
+ F,0,1000,2000,0,1
+//Storyboard Layer 3 (Foreground)
+Sprite,Foreground,CentreLeft,"sb/star.png",-10.5,120.25
+ F,0,1000,2000,0,1
+ M,1,1000,3000,320,240,400,300
+//Storyboard Sound Samples
