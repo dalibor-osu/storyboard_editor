@@ -21,6 +21,11 @@ fn Storyboard*? parse(Path filePath)
 		OsbObject* currentObject = null;
 		foreach (i, line : lines)
 		{
+            if (line.len <= 0)
+            {
+                continue;
+            }
+
 			io::printn("Checking skippable line");
 			if (line[0] == '[' || line[0] == '/')
 			{
@@ -39,6 +44,7 @@ fn Storyboard*? parse(Path filePath)
 				io::printn("Checking whether to add currentObject to storyboard list");
 				if (currentObject != null && currentObject.commands.len() > 0)
 				{
+				    io::printn("Adding currentObject to storyboard objects");
 					storyboard.objects.push(currentObject);
 				}
 				io::printn("Parsing object");

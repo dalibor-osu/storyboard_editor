@@ -13,29 +13,29 @@ Sprite,Background,Centre,"SB\omega tringle.jpg",320,0
 Sprite,Background,Centre,"SB\gray with a hole.png",320,240
  F,0,-200,,0
  F,0,-28,,1
- C,0,-28,,$c3
+ C,0,-28,,255,255,255
  S,30,-28,895,0,1
  F,0,4587,,0
  F,0,126433,,1
  F,0,133818,,0
 Sprite,Background,CentreLeft,"SB\white.jpg",-107,240
  F,0,-28,,1
- C,0,-28,,$c3
+ C,0,-28,,255,255,255
  V,30,-28,895,0.5,1,0,1
  F,0,4587,,0
 Sprite,Background,CentreRight,"SB\white.jpg",747,240
  F,0,-28,,1
- C,0,-28,,$c3
+ C,0,-28,,255,255,255
  V,30,-28,895,0.5,1,0,1
  F,0,4587,,0
 Sprite,Background,TopCentre,"SB\white.jpg",320,0
  F,0,-28,,1
- C,0,-28,,$c3
+ C,0,-28,,255,255,255
  V,30,-28,895,1,0.5,1,0
  F,0,4587,,0
 Sprite,Background,BottomCentre,"SB\white.jpg",320,480
  F,0,-28,,1
- C,0,-28,,$c3
+ C,0,-28,,255,255,255
  V,30,-28,895,1,0.5,1,0
  F,0,4587,,0
 Sprite,Background,Centre,"SB\holy.png",320,240

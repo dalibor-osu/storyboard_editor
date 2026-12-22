@@ -57,22 +57,24 @@ struct ParameterCommand
 	ParameterType type;
 }
 
+union CommandUnion
+{
+	FadeCommand fade;
+	MoveCommand move;
+	MoveXCommand moveX;
+	MoveYCommand moveY;
+	ScaleCommand scale;
+	ScaleVecCommand scaleVec;
+	RotateCommand rotate;
+	ColorCommand color;
+	ParameterCommand parameter;
+}
+
 struct Command
 {
 	Easing easing;
 	long startTime;
 	long endTime;
 	CommandType type;
-	union cmd
-	{
-		FadeCommand fade;
-		MoveCommand move;
-		MoveXCommand moveX;
-		MoveYCommand moveY;
-		ScaleCommand scale;
-		ScaleVecCommand scaleVec;
-		RotateCommand rotate;
-		ColorCommand color;
-		ParameterCommand parameter;
-	}
+	CommandUnion cmd;
 }

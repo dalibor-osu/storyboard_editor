@@ -1,0 +1,8 @@
+{ 
+    "style": { 
+        "functions": "camelCase",
+        "variables": "camelCase",
+        "members": "camelCase",
+        "formatting": true
+    }
+}
