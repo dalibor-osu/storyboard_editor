@@ -36,9 +36,15 @@ fn Storyboard*? parse(Path filePath) {
 
             if (line[0] != '_' && line[0] != ' ') {
                 io::printn("Found line that is not a command");
-                if (currentObject != null && currentObject.commands.len() > 0) {
-                    io::printn("Adding currentObject to storyboard objects");
-                    storyboard.objects.push(currentObject);
+                if (currentObject != null) {
+                    if (currentObject.commands.len() > 0) {
+                        io::printn("Adding currentObject to storyboard objects");
+                        storyboard.objects.push(currentObject);
+                    } else {
+                        currentObject.commands.free();
+                        mem::free(currentObject.commands);
+                        mem::free(currentObject);
+                    }
                 }
                 io::printn("Parsing object");
                 currentObject = parseObject(line)!;
@@ -308,10 +314,7 @@ fn void? parseMoveCommand(String[] split, List{Command*}* commands) {
         float endX             = split.len == 6 ? startX : toFloat(split[6])!;
         float endY             = split.len == 6 ? startY : toFloat(split[7])!;
 
-        resultCommand.move = {
-            .startPosition = { .x = startX, .y = startY },
-            .endPosition = { .x = endX, .y = endY }
-        };
+        resultCommand.move = { .startPosition = { .x = startX, .y = startY }, .endPosition = { .x = endX, .y = endY } };
         commands.push(resultCommand);
         return;
     }

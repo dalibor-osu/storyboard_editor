@@ -1,7 +1,0 @@
-[Events]
-//Storyboard Layer 3 (Foreground)
-Sprite,Foreground,Centre,"sb/dot.png",320,240
- F,0,1000,1500,0,1,0
- M,0,0,100,0,0,10,10,20,20
- C,0,0,200,255,0,0,0,255,0,0,0,255
- MX,0,0,50,1,2,3,4

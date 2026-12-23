@@ -13,6 +13,7 @@
       "type": "executable"
     }
   },
+  "test-sources": ["test/**"],
   "cpu": "generic",
   "opt": "O0",
   "wincrt": "dynamic"
