@@ -1,0 +1,28 @@
+# Storyboard editor
+
+App that will mostly like end up being an editor for osu! storyboards. Early dev.
+
+## What it does
+
+The app can currently parse and render (most) osu! storyboards. No editing features are implemented yet.
+
+## How to run
+
+- Have [C3](https://c3-lang.org/) installed (0.8.7)
+- Clone repo
+- `c3c run` (I recommed running the app with optimizations: `c3c build -O3`, then run the exe)
+
+Currently works only on windows because I had to build my own config of raylib.
+
+## References
+
+I used some storyboards/mapsets I like for testing and they are located under `test_storyboards`. Shout out to these:
+
+- [true DJ MAG top ranker's song Zenpen (katagiri Remix)](https://osu.ppy.sh/beatmapsets/1357624#osu/2809623) by [Nathan](https://osu.ppy.sh/users/4785223), storyboard by [Tommy Phelps](https://osu.ppy.sh/users/10974581)
+- [world.execute(me);](https://osu.ppy.sh/beatmapsets/470977#osu/1006822) by [Exile-](https://osu.ppy.sh/users/2559349)
+- [Rererepeat](https://osu.ppy.sh/beatmapsets/1589017#osu/3245624) by [n0ah](https://osu.ppy.sh/users/3086393), storyboard by me lol
+
+Other stuff:
+
+- [raylib](https://www.raylib.com/) - library the whole rendering runs on
+- [raylib.c3l](https://github.com/NexushasTaken/raylib.c3l) by [Nexus](https://github.com/NexushasTaken) - raylib bindings lib for C3
