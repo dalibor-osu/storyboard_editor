@@ -471,7 +471,7 @@ fn OsbObject*? parseObject(String line) {
     info.layer = (Layer::lookup_field(name, split[1]) ?? PARSER_ERROR~)!;
     info.origin = (Origin::lookup_field(name, split[2]) ?? PARSER_ERROR~)!;
 
-    info.filePath = split[3].trim().trim("\"").copy(mem);
+    info.filePath = split[3].trim().trim("\"").treplace("\\", "/").copy(mem);
     info.pathHash = util::textureKey(info.filePath);
     info.initPos = ((PositionLocal) { .x = split[4].to_float(), .y = split[5].to_float() } ?? PARSER_ERROR~)!;
 
