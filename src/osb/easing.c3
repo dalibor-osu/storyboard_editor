@@ -107,9 +107,15 @@ fn float circEase(float value) => 1 - math::sqrt(1 - value * value);
 fn float backEase(float value) => value * value * ((1.70158f + 1) * value - 1.70158f);
 fn float backInOutEase(float value) => value * value * ((1.70158f * 1.525f + 1) * value - 1.70158f * 1.525f);
 fn float elasticEase(float value) => reverseEase(&elasticOutEase, value);
-fn float elasticOutEase(float value) => math::pow(2f, -10 * value) * math::sin((value - 0.075f) * (2 * (float)math::PI) / 0.3f) + 1;
-fn float elasticHalfOutEase(float value) => math::pow(2f, -10 * value) * math::sin((0.5f * value - 0.075f) * (2 * (float)math::PI) / 0.3f) + 1;
-fn float elasticQuarterOutEase(float value) => math::pow(2f, -10 * value) * math::sin((0.25f * value - 0.075f) * (2 * (float)math::PI) / 0.3f) + 1;
+fn float elasticOutEase(
+    float value
+) => math::pow(2f, -10 * value) * math::sin((value - 0.075f) * (2 * (float)math::PI) / 0.3f) + 1;
+fn float elasticHalfOutEase(
+    float value
+) => math::pow(2f, -10 * value) * math::sin((0.5f * value - 0.075f) * (2 * (float)math::PI) / 0.3f) + 1;
+fn float elasticQuarterOutEase(
+    float value
+) => math::pow(2f, -10 * value) * math::sin((0.25f * value - 0.075f) * (2 * (float)math::PI) / 0.3f) + 1;
 fn float bounceEase(float value) => reverseEase(&bounceOutEase, value);
 fn float bounceOutEase(float value) {
     if (value < 1 / 2.75f) {

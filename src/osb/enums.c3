@@ -1,5 +1,7 @@
 module storyboard_editor::osb;
 
+import storyboard_editor::util;
+
 enum Easing : int {
     LINEAR,
     OUT,
@@ -74,6 +76,31 @@ enum Origin : (String name) {
     CENTRE_RIGHT  { "CentreRight" },
     BOTTOM_LEFT   { "BottomLeft" },
     BOTTOM_RIGHT  { "BottomRight" }
+}
+
+fn Vector2f Origin.getAnchor(&self) {
+    switch (*self) {
+        case TOP_LEFT:
+            return { 0, 0 };
+        case CENTRE:
+            return { 0.5, 0.5 };
+        case CENTRE_LEFT:
+            return { 0, 0.5 };
+        case TOP_RIGHT:
+            return { 1, 0 };
+        case BOTTOM_CENTRE:
+            return { 0.5, 1 };
+        case TOP_CENTRE:
+            return { 0.5, 0 };
+        case CUSTOM:
+            return { 0, 0 };
+        case CENTRE_RIGHT:
+            return { 1, 0.5 };
+        case BOTTOM_LEFT:
+            return { 0, 1 };
+        case BOTTOM_RIGHT:
+            return { 1, 1 };
+    }
 }
 
 enum LoopType : (String name) {

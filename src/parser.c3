@@ -5,6 +5,7 @@ import std::io::path;
 import std::io::file;
 import std::collections::list;
 import storyboard_editor::util;
+import storyboard_editor::util::iterator;
 
 faultdef PARSER_ERROR;
 
@@ -12,33 +13,47 @@ fn Storyboard*? parse(Path filePath) {
     Storyboard* storyboard = mem::new(Storyboard);
     storyboard.objects = mem::new(List{OsbObject*});
     storyboard.objects.init(mem);
+    storyboard.path = filePath.copy(mem);
     @pool() {
-        char[] data    = file::load_temp(filePath)!;
+        char[]? data = file::load_temp(filePath);
+        if (catch excuse = data) {
+            io::printfn("Failed to load file at path %s | %s", filePath, excuse.description);
+            return excuse~;
+        }
+
         String[] lines = ((String)data).tsplit("\n");
+        ArrayIterator{String} iterator;
+        iterator.init(lines);
 
         OsbObject* currentObject = null;
-        foreach (i, line : lines) {
-            io::printfn("\nLine %d: %s", i + 1, line);
+        while (iterator.hasNext()) {
+            String line = iterator.next()!;
+            int i       = iterator.cursor;
+            defer catch {
+                io::printn(line);
+            }
+
+            $if $defined(VERBOSE): io::printfn("\nLine %d: %s", i + 1, line); $endif
             if (line.len <= 0) {
-                io::printn("Skipping empty line");
+                $if $defined(VERBOSE): io::printn("Skipping empty line"); $endif
                 continue;
             }
 
             if (line[0] == '[' || line[0] == '/') {
-                io::printn("Skipping comment/section marker");
+                $if $defined(VERBOSE): io::printn("Skipping comment/section marker"); $endif
                 continue;
             }
 
             if ((line[0] == '_' || line[0] == ' ') && currentObject == null) {
-                io::printn("Found command before any object declaration. Failing...");
+                $if $defined(VERBOSE): io::printn("Found command before any object declaration. Failing..."); $endif
                 return PARSER_ERROR~;
             }
 
             if (line[0] != '_' && line[0] != ' ') {
-                io::printn("Found line that is not a command");
+                $if $defined(VERBOSE): io::printn("Found line that is not a command"); $endif
                 if (currentObject != null) {
                     if (currentObject.commands.len() > 0) {
-                        io::printn("Adding currentObject to storyboard objects");
+                        $if $defined(VERBOSE): io::printn("Adding currentObject to storyboard objects"); $endif
                         storyboard.objects.push(currentObject);
                     } else {
                         currentObject.commands.free();
@@ -46,28 +61,34 @@ fn Storyboard*? parse(Path filePath) {
                         mem::free(currentObject);
                     }
                 }
-                io::printn("Parsing object");
+                $if $defined(VERBOSE): io::printn("Parsing object"); $endif
                 currentObject = parseObject(line)!;
                 continue;
             }
 
-            io::printn("Parsing command");
-            List{Command*} commands = parseCommand(line)!;
-            io::printfn("Parsed %d commands", commands.len());
+            if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
+            $if $defined(VERBOSE): io::printn("Parsing command"); $endif
+            List{Command*} commands = parseCommand(line, &iterator)!;
+            $if $defined(VERBOSE): io::printfn("Parsed %d commands", commands.len()); $endif
             currentObject.commands.add_all(&commands);
-            io::printfn("Added commands to current objects. It now has %d commands", currentObject.commands.len());
+            $if $defined(VERBOSE): io::printfn("Added commands to current objects. It now has %d commands", currentObject.commands.len()); $endif
         }
 
         if (currentObject != null && currentObject.commands.len() > 0) {
-            io::printn("Adding currentObject to storyboard objects");
+            $if $defined(VERBOSE): io::printn("Adding currentObject to storyboard objects"); $endif
             storyboard.objects.push(currentObject);
         }
+
+        foreach (obj : storyboard.objects) obj.sortCommands();
     };
 
     return storyboard;
 }
 
-fn List{Command*}? parseCommand(String line) // 1 line may contain multiple commands written in shorthand
+fn List{Command*}? parseCommand(
+    String line,
+    ArrayIterator{String}* iterator
+) // 1 line may contain multiple commands written in shorthand or as a loop
 {
     List{Command*} commands;
     commands.init(tmem);
@@ -84,10 +105,52 @@ fn List{Command*}? parseCommand(String line) // 1 line may contain multiple comm
         case "MX": parseMoveXCommand(split, &commands)!;
         case "MY": parseMoveYCommand(split, &commands)!;
         case "C":  parseColorCommand(split, &commands)!;
+        case "P":  parseParameterCommand(split, &commands)!;
+        case "L":  parseLoop(split, &commands, iterator)!;
         default:   return PARSER_ERROR~;
     }
 
     return commands;
+}
+
+fn void? parseLoop(String[] split, List{Command*}* commands, ArrayIterator{String}* iterator) {
+    assert(split.len == 3);
+    assert(split[0].ends_with("L"));
+
+    long loopStartTime = (split[1].trim().to_long() ?? PARSER_ERROR~)!;
+    long loopCount     = (split[2].trim().to_long() ?? PARSER_ERROR~)!;
+
+    List{Command*} loopCommands;
+    loopCommands.init(mem);
+    defer loopCommands.free();
+
+    while (iterator.hasNext() && (iterator.peek()!.starts_with("  ") || iterator.peek()!.starts_with("__"))) {
+        String next                    = iterator.next()!;
+        List{Command*} currentCommands = parseCommand(next, iterator)!;
+        loopCommands.add_all(&currentCommands);
+    }
+
+    long loopDuration = 0;
+    foreach (command : loopCommands) {
+        if (command.endTime > loopDuration) loopDuration = command.endTime;
+    }
+
+    long currentIterationOffset = 0;
+    for (int i = 0; i < loopCount; i++) {
+        long currentOffset = loopStartTime + currentIterationOffset;
+        foreach (command : loopCommands) {
+            Command* clone = command.clone();
+            clone.startTime += currentOffset;
+            clone.endTime += currentOffset;
+            commands.push(clone);
+        }
+
+        currentIterationOffset += loopDuration;
+    }
+
+    foreach (command : loopCommands) {
+        mem::free(command);
+    }
 }
 
 fn void? parseFadeCommand(String[] split, List{Command*}* commands) {
@@ -402,28 +465,42 @@ fn OsbObject*? parseObject(String line) {
     OsbObjectInfo info;
     info.layer = (Layer::lookup_field(name, split[1]) ?? PARSER_ERROR~)!;
     info.origin = (Origin::lookup_field(name, split[2]) ?? PARSER_ERROR~)!;
-    info.filePath = split[3];
-    info.initPos = ((Position) { .x = split[4].to_float(), .y = split[5].to_float() } ?? PARSER_ERROR~)!;
+
+    info.filePath = split[3].trim().trim("\"").copy(mem);
+    info.pathHash = util::textureKey(info.filePath);
+    info.initPos = ((PositionLocal) { .x = split[4].to_float(), .y = split[5].to_float() } ?? PARSER_ERROR~)!;
 
     obj.commands = mem::new(List{Command*});
     obj.commands.init(mem);
+    obj.info = info;
 
     if (obj.type == OsbObjectType.SPRITE) {
-        obj.info = info;
         return obj;
     }
 
-    OsbAnimation animation = ((OsbAnimation) {
+    OsbAnimation? animation = (OsbAnimation) {
         .frameCount = split[6].to_uint(),
         .frameDelay = split[7].to_uint()
-    } ?? PARSER_ERROR~)!;
-    animation.loopType = (LoopType::lookup_field(name, split[8]) ?? PARSER_ERROR~)!;
+    } ?? PARSER_ERROR~;
+
+    if (catch excuse = animation) {
+        io::printn("Failed to parse frameCount or frameDelay");
+        return excuse~;
+    }
+
+    LoopType? loopType = LoopType::lookup_field(name, split[8].trim()) ?? PARSER_ERROR~;
+    if (catch excuse = loopType) {
+        io::printn("Failed to parse loopType");
+        return excuse~;
+    }
+
+    animation.loopType = loopType;
     obj.animationInfo = animation;
 
     return obj;
 }
 
-fn void? parseParameterCommand(String[] split, List{Command*} commands) {
+fn void? parseParameterCommand(String[] split, List{Command*}* commands) {
     assert(split.len == 5);
     assert(split[0].ends_with("P"));
 
