@@ -1,6 +1,6 @@
 module storyboard_editor::util;
 
-import raylib6::rl;
+import rl;
 import storyboard_editor;
 import std::hash::a5hash;
 
@@ -40,7 +40,7 @@ fn PositionLocal PositionGlobal.toLocal(&self) {
     return { .x = r * (self.x - (storyboard_editor::state.view.width * r - 640) / 2), .y = self.y * r };
 }
 
-fn RLVector2 Vector2f.toRLVector2(&self) {
+fn rl::Vector2 Vector2f.toRLVector2(&self) {
     return { self.x, self.y };
 }
 

@@ -1,13 +1,13 @@
 module storyboard_editor;
 
-import raylib6::rl;
+import rl;
 import std::collections::map;
 
-alias TextureMap = HashMap{ulong, RLTexture2D};
+alias TextureMap = HashMap{ulong, rl::Texture2D};
 
 struct GlobalState {
     Allocator allocator;
-    RLRectangle view;
+    rl::Rectangle view;
     TextureMap textureMap;
 }
 
@@ -21,7 +21,7 @@ fn void GlobalState.init(&self, Allocator allocator) {
 
 fn void GlobalState.deinit(&self) {
     foreach (entry : self.textureMap.iter()) {
-        rl::unload_texture(entry.value);
+        rl::unloadTexture(entry.value);
     }
     self.textureMap.free();
     self.view = { };

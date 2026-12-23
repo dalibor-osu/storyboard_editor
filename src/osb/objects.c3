@@ -6,7 +6,7 @@ import std::sort;
 import std::math;
 import storyboard_editor;
 import storyboard_editor::util;
-import raylib6::rl;
+import rl;
 
 struct OsbObjectInfo {
     Layer layer;
@@ -38,11 +38,11 @@ fn void? OsbObject.render(&self, long time) {
     ScaleVec scale             = self.getScaleAt(time);
     float rotation             = self.getRotationAt(time);
     float fade                 = self.getFadeAt(time);
-    Color osbColor             = self.getColorAt(time);
+    util::Color osbColor       = self.getColorAt(time);
     bool isHorizontallyFlipped = self.hasParameterAt(FLIP_HORIZONTAL, time);
     bool isVerticallyFlipped   = self.hasParameterAt(FLIP_VERTICAL, time);
-    RLTexture2D texture        = storyboard_editor::state.textureMap[self.info.pathHash]!;
-    RLColor color              = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
+    rl::Texture2D texture      = storyboard_editor::state.textureMap[self.info.pathHash]!;
+    rl::Color color            = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
 
     float width  = texture.width * scale.x / util::viewportRatio();
     float height = texture.height * scale.y / util::viewportRatio();
@@ -55,11 +55,11 @@ fn void? OsbObject.render(&self, long time) {
     PositionGlobal pos = localPos.toGlobal();
     Vector2f anchor    = self.info.origin.getAnchor();
 
-    RLRectangle source = { 0, 0, texture.width, texture.height };
+    rl::Rectangle source = { 0, 0, texture.width, texture.height };
     if (isHorizontallyFlipped) source.width = -source.width;
     if (isVerticallyFlipped) source.height = -source.height;
 
-    rl::draw_texture_pro(
+    rl::drawTexturePro(
         texture,
         source,
         { pos.x, pos.y, width, height },
@@ -117,7 +117,7 @@ fn float OsbObject.getFadeAt(&self, long time) {
     return easeAtTime(cmd.startTime, cmd.endTime, time, cmd.fade.startOpacity, cmd.fade.endOpacity, cmd.easing);
 }
 
-fn Color OsbObject.getColorAt(&self, long time) {
+fn util::Color OsbObject.getColorAt(&self, long time) {
     Command* cmd = self.getLastValidCommandAt(CommandType.COLOR, time);
     if (cmd == null) return { .r = 255, .g = 255, .b = 255 };
     if (cmd.endTime <= time) return cmd.color.endColor;

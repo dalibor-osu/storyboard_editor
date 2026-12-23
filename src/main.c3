@@ -7,7 +7,7 @@ import storyboard_editor::osb;
 <*
  Calculates 16:9 viewport size based on provided width and height of the target draw area. Thanks Claude.
 *>
-fn RLRectangle fitViewport(int sw, int sh) {
+fn rl::Rectangle fitViewport(int sw, int sh) {
     int w = sw;
     int h = sw * 9 / 16;
 
@@ -45,20 +45,20 @@ fn int runApp() {
     state.init(mem);
     defer state.deinit();
 
-    rl::setTraceLogLevel(RLTraceLogLevel.WARNING);
-    rl::set_config_flags(WINDOW_RESIZABLE | VSYNC_HINT);
-    rl::init_window(1280, 720, "16:9 viewport");
-    rl::set_target_fps(60);
-    defer rl::close_window();
+    rl::setTraceLogLevel(rl::LOG_WARNING);
+    rl::setConfigFlags(rl::FLAG_WINDOW_RESIZABLE | rl::FLAG_VSYNC_HINT);
+    rl::initWindow(1280, 720, "16:9 viewport");
+    rl::setTargetFPS(60);
+    defer rl::closeWindow();
 
-    rl::init_audio_device();
-    defer rl::close_audio_device();
+    rl::initAudioDevice();
+    defer rl::closeAudioDevice();
 
-    RLRenderTexture2D target;
-    defer rl::unload_render_texture(target);
+    rl::RenderTexture2D target;
+    defer rl::unloadRenderTexture(target);
 
-    RLMusic music = rl::load_music_stream("test_storyboards/dj_mag/audio.mp3");
-    defer rl::unload_music_stream(music);
+    rl::Music music = rl::loadMusicStream("test_storyboards/dj_mag/audio.mp3");
+    defer rl::unloadMusicStream(music);
 
     @pool() {
         foreach (obj : storyboard.objects) {
@@ -68,63 +68,63 @@ fn int runApp() {
                 io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                 return 1;
             }
-            RLImage image       = rl::load_image(imagePath.zstr_tcopy());
-            RLTexture2D texture = rl::load_texture_from_image(image);
-            rl::unload_image(image);
+            rl::Image image       = rl::loadImage(imagePath.zstr_tcopy());
+            rl::Texture2D texture = rl::loadTextureFromImage(image);
+            rl::unloadImage(image);
             state.textureMap.set(obj.info.pathHash, texture);
         }
     };
 
-    rl::play_music_stream(music);
-    while MAIN: (!rl::window_should_close()) {
-        rl::update_music_stream(music);
-        float time = music.get_time_played();
-        state.view = fitViewport(rl::get_screen_width(), rl::get_screen_height());
+    rl::playMusicStream(music);
+    while MAIN: (!rl::windowShouldClose()) {
+        rl::updateMusicStream(music);
+        float time = music.getTimePlayed();
+        state.view = fitViewport(rl::getScreenWidth(), rl::getScreenHeight());
 
-        if (rl::is_key_pressed(RLKeyboardKey.LEFT)) {
+        if (rl::isKeyPressed(rl::KEY_LEFT)) {
             time -= 10;
             if (time < 0) time = 0;
-            rl::seek_music_stream(music, time);
+            rl::seekMusicStream(music, time);
         }
 
-        if (rl::is_key_pressed(RLKeyboardKey.RIGHT)) {
+        if (rl::isKeyPressed(rl::KEY_RIGHT)) {
             time += 10;
-            float totalMusicTime = music.get_time_length();
+            float totalMusicTime = music.getTimeLength();
             if (time > totalMusicTime) time = totalMusicTime;
-            rl::seek_music_stream(music, time);
+            rl::seekMusicStream(music, time);
         }
 
         if (target.texture.width != (int)state.view.width || target.texture.height != (int)state.view.height) {
-            if (target.id != 0) rl::unload_render_texture(target);
-            target = rl::load_render_texture((int)state.view.width, (int)state.view.height);
+            if (target.id != 0) rl::unloadRenderTexture(target);
+            target = rl::loadRenderTexture((int)state.view.width, (int)state.view.height);
         }
 
-        RLVector2 offset = { state.view.x, state.view.y };
-        rl::begin_texture_mode(target);
+        rl::Vector2 offset = { state.view.x, state.view.y };
+        rl::beginTextureMode(target);
         {
-            rl::clear_background(rl::BLACK);
+            rl::clearBackground(rl::BLACK);
             long osbTime = (long)(time * 1000);
             foreach (obj : storyboard.objects) {
                 if (catch excuse = obj.render(osbTime)) {
                     io::printfn("Failed to render object: %s", excuse.description);
-                    rl::end_texture_mode();
+                    rl::endTextureMode();
                     break MAIN;
                 }
             }
         }
-        rl::end_texture_mode();
+        rl::endTextureMode();
 
-        rl::begin_drawing();
+        rl::beginDrawing();
         {
-            rl::clear_background(rl::BLACK);
-            rl::begin_blend_mode(RLBlendMode.ALPHA_PREMULTIPLY);
+            rl::clearBackground(rl::BLACK);
+            rl::beginBlendMode(rl::BLEND_ALPHA_PREMULTIPLY);
             {
-                rl::draw_texture_rec(target.texture, { 0, 0, state.view.width, -state.view.height }, offset, rl::WHITE);
+                rl::drawTextureRec(target.texture, { 0, 0, state.view.width, -state.view.height }, offset, rl::WHITE);
             }
-            rl::end_blend_mode();
-            rl::draw_fps(10, 10);
+            rl::endBlendMode();
+            rl::drawFps(10, 10);
         }
-        rl::end_drawing();
+        rl::endDrawing();
     }
 
     return 0;
