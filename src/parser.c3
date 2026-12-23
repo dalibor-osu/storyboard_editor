@@ -57,6 +57,7 @@ fn Storyboard*? parse(Path filePath) {
                         storyboard.objects.push(currentObject);
                     } else {
                         currentObject.commands.free();
+                        currentObject.info.filePath.free(mem);
                         mem::free(currentObject.commands);
                         mem::free(currentObject);
                     }
@@ -79,7 +80,11 @@ fn Storyboard*? parse(Path filePath) {
             storyboard.objects.push(currentObject);
         }
 
-        foreach (obj : storyboard.objects) obj.sortCommands();
+        foreach (obj : storyboard.objects) {
+            obj.sortCommands();
+            obj.updateBounds();
+        }
+        storyboard.sortObjects();
     };
 
     return storyboard;
@@ -480,7 +485,7 @@ fn OsbObject*? parseObject(String line) {
 
     OsbAnimation? animation = (OsbAnimation) {
         .frameCount = split[6].to_uint(),
-        .frameDelay = split[7].to_uint()
+        .frameDelay = split[7].to_float()
     } ?? PARSER_ERROR~;
 
     if (catch excuse = animation) {

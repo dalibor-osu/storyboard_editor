@@ -62,7 +62,8 @@ enum Layer : (String name) {
     BACKGROUND { "Background" },
     FAIL       { "Fail" },
     PASS       { "Pass" },
-    FOREGROUND { "Foreground" }
+    FOREGROUND { "Foreground" },
+    OVERLAY    { "Overlay" }
 }
 
 enum Origin : (String name) {

@@ -18,11 +18,13 @@ struct OsbObjectInfo {
 
 struct OsbAnimation {
     uint frameCount;
-    uint frameDelay;
+    float frameDelay;
     LoopType loopType;
 }
 
 struct OsbObject {
+    long startTime;
+    long endTime;
     OsbObjectInfo info;
     List{Command*}* commands;
     OsbObjectType type;
@@ -34,15 +36,21 @@ fn void? OsbObject.render(&self, long time) {
         return;
     }
 
+    float fade = self.getFadeAt(time);
+    if (fade <= 0) {
+        return;
+    }
+
     PositionLocal localPos     = self.getPositionAt(time);
     ScaleVec scale             = self.getScaleAt(time);
     float rotation             = self.getRotationAt(time);
-    float fade                 = self.getFadeAt(time);
     util::Color osbColor       = self.getColorAt(time);
     bool isHorizontallyFlipped = self.hasParameterAt(FLIP_HORIZONTAL, time);
     bool isVerticallyFlipped   = self.hasParameterAt(FLIP_VERTICAL, time);
-    rl::Texture2D texture      = storyboard_editor::state.textureMap[self.info.pathHash]!;
-    rl::Color color            = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
+
+    ulong textureHash     = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
+    rl::Texture2D texture = storyboard_editor::state.textureMap[textureHash]!;
+    rl::Color color       = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
 
     float width  = texture.width * scale.x / util::viewportRatio();
     float height = texture.height * scale.y / util::viewportRatio();
@@ -59,6 +67,9 @@ fn void? OsbObject.render(&self, long time) {
     if (isHorizontallyFlipped) source.width = -source.width;
     if (isVerticallyFlipped) source.height = -source.height;
 
+    bool isAdditive = self.hasParameterAt(ADDITIVE_COLOR, time);
+    rl::beginBlendMode(isAdditive ? rl::BLEND_ADDITIVE : rl::BLEND_ALPHA);
+
     rl::drawTexturePro(
         texture,
         source,
@@ -67,6 +78,15 @@ fn void? OsbObject.render(&self, long time) {
         math::rad_to_deg(rotation),
         color
     );
+}
+
+fn void OsbObject.updateBounds(&self) {
+    self.startTime = long::max;
+    self.endTime = long::min;
+    foreach (command : *self.commands) {
+        self.startTime = min(self.startTime, command.startTime);
+        self.endTime = max(self.endTime, command.endTime);
+    }
 }
 
 fn bool OsbObject.hasParameterAt(&self, ParameterType type, long time) {
@@ -79,15 +99,7 @@ fn bool OsbObject.hasParameterAt(&self, ParameterType type, long time) {
     return false;
 }
 
-fn bool OsbObject.hasActiveCommandAt(&self, long time) {
-    bool started = false;
-    bool ended   = true;
-    foreach (command : self.commands) {
-        if (command.startTime <= time) started = true;
-        if (command.endTime >= time) ended = false;
-    }
-    return started && !ended;
-}
+fn bool OsbObject.hasActiveCommandAt(&self, long time) => self.startTime <= time && self.endTime >= time;
 
 fn Command* OsbObject.getLastValidCommandAt(&self, CommandType commandType, long time) {
     foreach_r (command : self.commands) {
@@ -227,6 +239,14 @@ fn ScaleVec OsbObject.getScaleAt(&self, long time) {
     };
 }
 
+fn ulong OsbObject.getFrameHashAt(&self, long time) {
+    @pool() {
+        uint frame       = self.getFrameAt(time);
+        String framePath = self.getFramePath(tmem, frame);
+        return util::textureKey(framePath);
+    };
+}
+
 fn String OsbObject.getFramePath(&self, Allocator allocator, uint frame) {
     assert(self.type == OsbObjectType.ANIMATION);
 
@@ -242,7 +262,7 @@ fn uint OsbObject.getFrameAt(&self, long time) {
     if (animation.frameCount == 0 || animation.frameDelay == 0) return 0;
 
     long startTime = (*self.commands)[0].startTime;
-    long frame     = max(time - startTime, 0) / animation.frameDelay;
+    long frame     = (long)(max(time - startTime, 0) / animation.frameDelay);
     if (animation.loopType == LoopType.LOOP_ONCE) return (uint)min(frame, (long)animation.frameCount - 1);
     return (uint)(frame % animation.frameCount);
 }

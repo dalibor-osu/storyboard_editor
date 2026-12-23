@@ -2,10 +2,18 @@ module storyboard_editor::osb;
 
 import std::collections::list;
 import std::io::path;
+import std::sort;
 
 struct Storyboard {
     Path path;
     List{OsbObject*}* objects;
+}
+
+fn void Storyboard.sortObjects(&self) {
+    mergesort(
+        self.objects,
+        fn int (OsbObject* a, OsbObject* b) => compare_to(a.info.layer.ordinal, b.info.layer.ordinal)
+    );
 }
 
 fn void Storyboard.free(&self) {
