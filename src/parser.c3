@@ -112,6 +112,7 @@ fn List{Command*}? parseCommand(
         case "C":  parseColorCommand(split, &commands)!;
         case "P":  parseParameterCommand(split, &commands)!;
         case "L":  parseLoop(split, &commands, iterator)!;
+        case "T":  break;
         default:   return PARSER_ERROR~;
     }
 
