@@ -1,10 +1,11 @@
-module storyboard_editor;
+module storyboard_editor::parser;
 
 import std::io;
 import std::io::path;
 import std::io::file;
 import std::collections::list;
 import storyboard_editor::util;
+import storyboard_editor::osb;
 import storyboard_editor::util::iterator;
 
 faultdef PARSER_ERROR;

@@ -2,6 +2,7 @@ module storyboard_editor::util;
 
 import rl;
 import storyboard_editor;
+import storyboard_editor::editor;
 import std::hash::a5hash;
 
 const int STORYBOARD_VIEWPORT_WIDTH  = 640;
@@ -23,21 +24,18 @@ alias PositionLocal = Vector2f;
 
 alias ScaleVec = Vector2f;
 
-macro viewportRatio() {
-    return STORYBOARD_VIEWPORT_HEIGHT / storyboard_editor::state.view.height;
+macro viewportRatio(EditorState* state) {
+    return STORYBOARD_VIEWPORT_HEIGHT / state.view.height;
 }
 
-fn PositionGlobal PositionLocal.toGlobal(&self) {
-    float r = viewportRatio();
-    return {
-        .x = (self.x + (storyboard_editor::state.view.width * r - STORYBOARD_VIEWPORT_WIDTH) / 2) / r,
-        .y = self.y / r
-    };
+fn PositionGlobal PositionLocal.toGlobal(&self, EditorState* state) {
+    float r = viewportRatio(state);
+    return { .x = (self.x + (state.view.width * r - STORYBOARD_VIEWPORT_WIDTH) / 2) / r, .y = self.y / r };
 }
 
-fn PositionLocal PositionGlobal.toLocal(&self) {
-    float r = viewportRatio();
-    return { .x = r * (self.x - (storyboard_editor::state.view.width * r - 640) / 2), .y = self.y * r };
+fn PositionLocal PositionGlobal.toLocal(&self, EditorState* state) {
+    float r = viewportRatio(state);
+    return { .x = r * (self.x - (state.view.width * r - 640) / 2), .y = self.y * r };
 }
 
 fn rl::Vector2 Vector2f.toRLVector2(&self) {

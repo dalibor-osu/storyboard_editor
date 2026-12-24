@@ -6,6 +6,7 @@ import std::sort;
 import std::math;
 import storyboard_editor;
 import storyboard_editor::util;
+import storyboard_editor::editor;
 import rl;
 
 struct OsbObjectInfo {
@@ -31,7 +32,7 @@ struct OsbObject {
     OsbAnimation animationInfo;
 }
 
-fn void? OsbObject.render(&self, long time) {
+fn void? OsbObject.render(&self, EditorState* state, long time) {
     if (!self.hasActiveCommandAt(time)) {
         return;
     }
@@ -49,18 +50,18 @@ fn void? OsbObject.render(&self, long time) {
     bool isVerticallyFlipped   = self.hasParameterAt(FLIP_VERTICAL, time);
 
     ulong textureHash     = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
-    rl::Texture2D texture = storyboard_editor::state.textureMap[textureHash]!;
+    rl::Texture2D texture = state.textureMap[textureHash]!;
     rl::Color color       = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
 
-    float width  = texture.width * scale.x / util::viewportRatio();
-    float height = texture.height * scale.y / util::viewportRatio();
+    float width  = texture.width * scale.x / util::viewportRatio(state);
+    float height = texture.height * scale.y / util::viewportRatio(state);
 
     if (scale.x < 0) isHorizontallyFlipped = !isHorizontallyFlipped;
     if (scale.y < 0) isVerticallyFlipped = !isVerticallyFlipped;
     width = math::abs(width);
     height = math::abs(height);
 
-    PositionGlobal pos = localPos.toGlobal();
+    PositionGlobal pos = localPos.toGlobal(state);
     Vector2f anchor    = self.info.origin.getAnchor();
 
     rl::Rectangle source = { 0, 0, texture.width, texture.height };
