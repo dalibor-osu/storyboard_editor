@@ -5,7 +5,7 @@ import storyboard_editor;
 import storyboard_editor::editor;
 import std::hash::a5hash;
 
-const int STORYBOARD_VIEWPORT_WIDTH  = 640;
+const int STORYBOARD_VIEWPORT_WIDTH = 640;
 const int STORYBOARD_VIEWPORT_HEIGHT = 480;
 
 struct Color {

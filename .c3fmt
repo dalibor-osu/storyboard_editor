@@ -1,3 +1,6 @@
 use_tabs: false
 indent_width: 4
 brace_style: K&R
+max_line_length: 140
+else_on_newline: false
+align_assignments: false

@@ -3,8 +3,8 @@ module storyboard_editor::editor::input_handler;
 import rl;
 
 fn void? handleInput(Editor* editor) {
-    float time           = editor.state.musicTime;
-    float wheelMove      = rl::getMouseWheelMove();
+    float time = editor.state.musicTime;
+    float wheelMove = rl::getMouseWheelMove();
     float totalMusicTime = editor.audio.music.getTimeLength();
 
     if (wheelMove != 0) {

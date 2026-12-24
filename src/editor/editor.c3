@@ -22,7 +22,7 @@ fn void Editor.init(&self, Allocator allocator) {
 
     rl::setTraceLogLevel(rl::LOG_WARNING);
     rl::setConfigFlags(rl::FLAG_WINDOW_RESIZABLE);
-    rl::initWindow(1280, 720, "16:9 viewport");
+    rl::initWindow(1280, 720, "storyboard_editor");
     rl::initAudioDevice();
 
     self.audio.init();
@@ -57,7 +57,7 @@ fn void Editor.unloadStoryboard(&self) {
 }
 
 fn void? Editor.loadTextures(&self) {
-    EditorState* state     = &self.state;
+    EditorState* state = &self.state;
     Storyboard* storyboard = self.state.currentStoryboard;
     @pool() {
         foreach (obj : state.currentStoryboard.objects) {
@@ -68,7 +68,7 @@ fn void? Editor.loadTextures(&self) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
-                rl::Image image       = rl::loadImage(imagePath.zstr_tcopy());
+                rl::Image image = rl::loadImage(imagePath.zstr_tcopy());
                 rl::Texture2D texture = rl::loadTextureFromImage(image);
                 rl::unloadImage(image);
                 state.textureMap.set(obj.info.pathHash, texture);
@@ -84,7 +84,7 @@ fn void? Editor.loadTextures(&self) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
-                rl::Image image       = rl::loadImage(imagePath.zstr_tcopy());
+                rl::Image image = rl::loadImage(imagePath.zstr_tcopy());
                 rl::Texture2D texture = rl::loadTextureFromImage(image);
                 rl::unloadImage(image);
                 state.textureMap.set(util::textureKey(framePath), texture);
@@ -112,8 +112,7 @@ fn void? Editor.renderFrame(&self) {
 
     input_handler::handleInput(self)!;
 
-    if (self.viewport.texture.width != (int)self.state.view.width
-        || self.viewport.texture.height != (int)self.state.view.height) {
+    if (self.viewport.texture.width != (int)self.state.view.width || self.viewport.texture.height != (int)self.state.view.height) {
         if (self.viewport.id != 0) rl::unloadRenderTexture(self.viewport);
         self.viewport = rl::loadRenderTexture((int)self.state.view.width, (int)self.state.view.height);
     }

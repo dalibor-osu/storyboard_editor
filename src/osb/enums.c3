@@ -54,29 +54,29 @@ enum CommandType {
 
 enum ParameterType : (char name) {
     FLIP_HORIZONTAL { 'H' },
-    FLIP_VERTICAL   { 'V' },
-    ADDITIVE_COLOR  { 'A' }
+    FLIP_VERTICAL { 'V' },
+    ADDITIVE_COLOR { 'A' }
 }
 
 enum Layer : (String name) {
     BACKGROUND { "Background" },
-    FAIL       { "Fail" },
-    PASS       { "Pass" },
+    FAIL { "Fail" },
+    PASS { "Pass" },
     FOREGROUND { "Foreground" },
-    OVERLAY    { "Overlay" }
+    OVERLAY { "Overlay" }
 }
 
 enum Origin : (String name) {
-    TOP_LEFT      { "TopLeft" },
-    CENTRE        { "Centre" },
-    CENTRE_LEFT   { "CentreLeft" },
-    TOP_RIGHT     { "TopRight" },
+    TOP_LEFT { "TopLeft" },
+    CENTRE { "Centre" },
+    CENTRE_LEFT { "CentreLeft" },
+    TOP_RIGHT { "TopRight" },
     BOTTOM_CENTRE { "BottomCentre" },
-    TOP_CENTRE    { "TopCentre" },
-    CUSTOM        { "Custom" },
-    CENTRE_RIGHT  { "CentreRight" },
-    BOTTOM_LEFT   { "BottomLeft" },
-    BOTTOM_RIGHT  { "BottomRight" }
+    TOP_CENTRE { "TopCentre" },
+    CUSTOM { "Custom" },
+    CENTRE_RIGHT { "CentreRight" },
+    BOTTOM_LEFT { "BottomLeft" },
+    BOTTOM_RIGHT { "BottomRight" }
 }
 
 fn Vector2f Origin.getAnchor(&self) {
@@ -106,10 +106,10 @@ fn Vector2f Origin.getAnchor(&self) {
 
 enum LoopType : (String name) {
     LOOP_FOREVER { "LoopForever" },
-    LOOP_ONCE    { "LoopOnce" }
+    LOOP_ONCE { "LoopOnce" }
 }
 
 enum OsbObjectType : (String name) {
-    SPRITE    { "Sprite" },
+    SPRITE { "Sprite" },
     ANIMATION { "Animation" }
 }

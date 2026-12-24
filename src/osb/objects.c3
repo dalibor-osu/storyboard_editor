@@ -42,18 +42,18 @@ fn void? OsbObject.render(&self, EditorState* state, long time) {
         return;
     }
 
-    PositionLocal localPos     = self.getPositionAt(time);
-    ScaleVec scale             = self.getScaleAt(time);
-    float rotation             = self.getRotationAt(time);
-    util::Color osbColor       = self.getColorAt(time);
+    PositionLocal localPos = self.getPositionAt(time);
+    ScaleVec scale = self.getScaleAt(time);
+    float rotation = self.getRotationAt(time);
+    util::Color osbColor = self.getColorAt(time);
     bool isHorizontallyFlipped = self.hasParameterAt(FLIP_HORIZONTAL, time);
-    bool isVerticallyFlipped   = self.hasParameterAt(FLIP_VERTICAL, time);
+    bool isVerticallyFlipped = self.hasParameterAt(FLIP_VERTICAL, time);
 
-    ulong textureHash     = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
+    ulong textureHash = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
     rl::Texture2D texture = state.textureMap[textureHash]!;
-    rl::Color color       = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
+    rl::Color color = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
 
-    float width  = texture.width * scale.x / util::viewportRatio(state);
+    float width = texture.width * scale.x / util::viewportRatio(state);
     float height = texture.height * scale.y / util::viewportRatio(state);
 
     if (scale.x < 0) isHorizontallyFlipped = !isHorizontallyFlipped;
@@ -62,7 +62,7 @@ fn void? OsbObject.render(&self, EditorState* state, long time) {
     height = math::abs(height);
 
     PositionGlobal pos = localPos.toGlobal(state);
-    Vector2f anchor    = self.info.origin.getAnchor();
+    Vector2f anchor = self.info.origin.getAnchor();
 
     rl::Rectangle source = { 0, 0, texture.width, texture.height };
     if (isHorizontallyFlipped) source.width = -source.width;
@@ -136,35 +136,14 @@ fn util::Color OsbObject.getColorAt(&self, long time) {
     if (cmd.endTime <= time) return cmd.color.endColor;
 
     return {
-        .r = (char)easeAtTime(
-            cmd.startTime,
-            cmd.endTime,
-            time,
-            cmd.color.startColor.r,
-            cmd.color.endColor.r,
-            cmd.easing
-        ),
-        .g = (char)easeAtTime(
-            cmd.startTime,
-            cmd.endTime,
-            time,
-            cmd.color.startColor.g,
-            cmd.color.endColor.g,
-            cmd.easing
-        ),
-        .b = (char)easeAtTime(
-            cmd.startTime,
-            cmd.endTime,
-            time,
-            cmd.color.startColor.b,
-            cmd.color.endColor.b,
-            cmd.easing
-        ),
+        .r = (char)easeAtTime(cmd.startTime, cmd.endTime, time, cmd.color.startColor.r, cmd.color.endColor.r, cmd.easing),
+        .g = (char)easeAtTime(cmd.startTime, cmd.endTime, time, cmd.color.startColor.g, cmd.color.endColor.g, cmd.easing),
+        .b = (char)easeAtTime(cmd.startTime, cmd.endTime, time, cmd.color.startColor.b, cmd.color.endColor.b, cmd.easing),
     };
 }
 
 fn PositionLocal OsbObject.getPositionAt(&self, long time) {
-    Command* cmdMove  = self.getLastValidCommandAt(CommandType.MOVE, time);
+    Command* cmdMove = self.getLastValidCommandAt(CommandType.MOVE, time);
     Command* cmdMoveX = self.getLastValidCommandAt(CommandType.MOVE_X, time);
     Command* cmdMoveY = self.getLastValidCommandAt(CommandType.MOVE_Y, time);
 
@@ -178,32 +157,18 @@ fn PositionLocal OsbObject.getPositionAt(&self, long time) {
     }
 
     if (cmdMoveX != null) {
-        pos.x = easeAtTime(
-            cmdMoveX.startTime,
-            cmdMoveX.endTime,
-            time,
-            cmdMoveX.moveX.startX,
-            cmdMoveX.moveX.endX,
-            cmdMoveX.easing
-        );
+        pos.x = easeAtTime(cmdMoveX.startTime, cmdMoveX.endTime, time, cmdMoveX.moveX.startX, cmdMoveX.moveX.endX, cmdMoveX.easing);
     }
 
     if (cmdMoveY != null) {
-        pos.y = easeAtTime(
-            cmdMoveY.startTime,
-            cmdMoveY.endTime,
-            time,
-            cmdMoveY.moveY.startY,
-            cmdMoveY.moveY.endY,
-            cmdMoveY.easing
-        );
+        pos.y = easeAtTime(cmdMoveY.startTime, cmdMoveY.endTime, time, cmdMoveY.moveY.startY, cmdMoveY.moveY.endY, cmdMoveY.easing);
     }
 
     return pos;
 }
 
 fn ScaleVec OsbObject.getScaleAt(&self, long time) {
-    Command* cmdScale    = self.getLastValidCommandAt(CommandType.SCALE, time);
+    Command* cmdScale = self.getLastValidCommandAt(CommandType.SCALE, time);
     Command* cmdScaleVec = self.getLastValidCommandAt(CommandType.SCALE_VEC, time);
 
     if (!cmdScale && !cmdScaleVec) return { .x = 1, .y = 1 };
@@ -242,7 +207,7 @@ fn ScaleVec OsbObject.getScaleAt(&self, long time) {
 
 fn ulong OsbObject.getFrameHashAt(&self, long time) {
     @pool() {
-        uint frame       = self.getFrameAt(time);
+        uint frame = self.getFrameAt(time);
         String framePath = self.getFramePath(tmem, frame);
         return util::textureKey(framePath);
     };
@@ -252,7 +217,7 @@ fn String OsbObject.getFramePath(&self, Allocator allocator, uint frame) {
     assert(self.type == OsbObjectType.ANIMATION);
 
     String path = self.info.filePath;
-    sz dot      = path.rindex_of_char('.') ?? path.len;
+    sz dot = path.rindex_of_char('.') ?? path.len;
     return string::format(allocator, "%s%d%s", path[:dot], frame, path[dot..]);
 }
 
@@ -263,7 +228,7 @@ fn uint OsbObject.getFrameAt(&self, long time) {
     if (animation.frameCount == 0 || animation.frameDelay == 0) return 0;
 
     long startTime = (*self.commands)[0].startTime;
-    long frame     = (long)(max(time - startTime, 0) / animation.frameDelay);
+    long frame = (long)(max(time - startTime, 0) / animation.frameDelay);
     if (animation.loopType == LoopType.LOOP_ONCE) return (uint)min(frame, (long)animation.frameCount - 1);
     return (uint)(frame % animation.frameCount);
 }
