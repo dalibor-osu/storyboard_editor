@@ -14,10 +14,13 @@ struct Color {
     char b;
 }
 
-struct Vector2f {
-    float x;
-    float y;
+struct Vector2<Type> {
+    Type x;
+    Type y;
 }
+
+alias Vector2f = Vector2{float};
+alias Vector2i = Vector2{int};
 
 alias PositionGlobal = Vector2f;
 alias PositionLocal = Vector2f;

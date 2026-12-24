@@ -14,6 +14,7 @@ struct Editor {
     rl::RenderTexture2D viewport;
 
     AudioHandler audio;
+    SceneHandler scene;
 }
 
 fn void Editor.init(&self, Allocator allocator) {
@@ -26,11 +27,13 @@ fn void Editor.init(&self, Allocator allocator) {
     rl::initAudioDevice();
 
     self.audio.init();
+    self.scene.init(self);
 }
 
 fn void Editor.deinit(&self) {
     self.state.deinit();
     self.audio.deinit();
+    self.scene.deinit();
 
     rl::unloadRenderTexture(self.viewport);
     rl::closeAudioDevice();
@@ -100,6 +103,12 @@ fn void Editor.unloadTextures(&self) {
 
 fn void? Editor.runRenderLoop(&self) {
     while MAIN: (!rl::windowShouldClose()) {
+        // self.scene.update()!;
+        //
+        // rl::beginDrawing();
+        // defer rl::endDrawing();
+        // rl::clearBackground(rl::BLACK);
+        // self.scene.render()!;
         self.renderFrame()!;
     }
 }

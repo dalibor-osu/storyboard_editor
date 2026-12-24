@@ -10,7 +10,14 @@ The app can currently parse and render (most) osu! storyboards. No editing featu
 
 - Have [C3](https://c3-lang.org/) installed (0.8.7)
 - Clone repo
-- `c3c run` (I recommed running the app with optimizations: `c3c build -O3`, then run the exe)
+- Build the app: `c3c build -O3`
+- Run the app with path to a mapset as a first argument. This should work from the repo root when the app is built: `./build/storyboard_editor test_storyboards/dj_mag/`
+
+You can just run this to do everything at once:
+
+```bash
+git clone https://github.com/dalibor-osu/storyboard_editor.git && cd storyboard_editor && c3c build -O3 && ./build/storyboard_editor ./test_storyboards/dj_mag/
+```
 
 Currently works only on windows because I had to build my own config of raylib.
 

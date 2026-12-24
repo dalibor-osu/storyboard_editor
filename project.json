@@ -3,6 +3,7 @@
   "warnings": ["no-unused"],
   "dependency-search-paths": ["lib"],
   "dependencies": ["raylib"],
+  "features": ["ENABLE_RAYGUI"],
   "authors": ["Dalibor <me@dalibor.codes>"],
   "version": "0.1.0",
   "sources": ["src/**"],
