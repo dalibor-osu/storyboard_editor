@@ -69,7 +69,7 @@ fn int runApp() {
                 String framePath = obj.getFramePath(tmem, i);
                 if (state.textureMap.has_key(util::textureKey(framePath))) continue;
 
-                Path? imagePath  = storyboard.path.parent().append(tmem, framePath);
+                Path? imagePath = storyboard.path.parent().append(tmem, framePath);
                 if (catch excuse = imagePath) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return 1;

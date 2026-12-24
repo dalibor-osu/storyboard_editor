@@ -33,27 +33,21 @@ fn Storyboard*? parse(Path filePath) {
                 io::printn(line);
             }
 
-            $if $defined(VERBOSE): io::printfn("\nLine %d: %s", i + 1, line); $endif
             if (line.len <= 0) {
-                $if $defined(VERBOSE): io::printn("Skipping empty line"); $endif
                 continue;
             }
 
             if (line[0] == '[' || line[0] == '/') {
-                $if $defined(VERBOSE): io::printn("Skipping comment/section marker"); $endif
                 continue;
             }
 
             if ((line[0] == '_' || line[0] == ' ') && currentObject == null) {
-                $if $defined(VERBOSE): io::printn("Found command before any object declaration. Failing..."); $endif
                 return PARSER_ERROR~;
             }
 
             if (line[0] != '_' && line[0] != ' ') {
-                $if $defined(VERBOSE): io::printn("Found line that is not a command"); $endif
                 if (currentObject != null) {
                     if (currentObject.commands.len() > 0) {
-                        $if $defined(VERBOSE): io::printn("Adding currentObject to storyboard objects"); $endif
                         storyboard.objects.push(currentObject);
                     } else {
                         currentObject.commands.free();
@@ -62,21 +56,16 @@ fn Storyboard*? parse(Path filePath) {
                         mem::free(currentObject);
                     }
                 }
-                $if $defined(VERBOSE): io::printn("Parsing object"); $endif
                 currentObject = parseObject(line)!;
                 continue;
             }
 
             if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
-            $if $defined(VERBOSE): io::printn("Parsing command"); $endif
             List{Command*} commands = parseCommand(line, &iterator)!;
-            $if $defined(VERBOSE): io::printfn("Parsed %d commands", commands.len()); $endif
             currentObject.commands.add_all(&commands);
-            $if $defined(VERBOSE): io::printfn("Added commands to current objects. It now has %d commands", currentObject.commands.len()); $endif
         }
 
         if (currentObject != null && currentObject.commands.len() > 0) {
-            $if $defined(VERBOSE): io::printn("Adding currentObject to storyboard objects"); $endif
             storyboard.objects.push(currentObject);
         }
 
@@ -90,11 +79,8 @@ fn Storyboard*? parse(Path filePath) {
     return storyboard;
 }
 
-fn List{Command*}? parseCommand(
-    String line,
-    ArrayIterator{String}* iterator
-) // 1 line may contain multiple commands written in shorthand or as a loop
-{
+// 1 line may contain multiple commands written in shorthand or as a loop
+fn List{Command*}? parseCommand(String line, ArrayIterator{String}* iterator) {
     List{Command*} commands;
     commands.init(tmem);
 
