@@ -3,7 +3,7 @@ module storyboard_editor;
 import rl;
 import std::io;
 import std::io::path;
-import storyboard_editor::osb;
+import storyboard_editor::osu::storyboard;
 import storyboard_editor::editor;
 
 

@@ -1,4 +1,4 @@
-module storyboard_editor::osb;
+module storyboard_editor::osu::storyboard;
 import std::math;
 
 fn float easeAtTime(long startTime, long endTime, long currentTime, float startValue, float endValue, Easing easing) {

@@ -1,4 +1,4 @@
-module storyboard_editor::osb;
+module storyboard_editor::osu::storyboard;
 
 import std::collections::list;
 import std::io::path;

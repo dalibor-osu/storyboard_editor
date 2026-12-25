@@ -1,4 +1,4 @@
-module storyboard_editor::osb::commands;
+module storyboard_editor::osu::storyboard::commands;
 
 struct ScaleCommand {
     float startScale;

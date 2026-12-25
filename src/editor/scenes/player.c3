@@ -3,7 +3,7 @@ module storyboard_editor::editor::scenes;
 import rl;
 import std::io::path;
 import std::collections::map;
-import storyboard_editor::osb;
+import storyboard_editor::osu::storyboard;
 import storyboard_editor::util;
 import storyboard_editor::parser;
 import storyboard_editor::editor::audio_handler;
