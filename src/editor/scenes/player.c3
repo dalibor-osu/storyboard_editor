@@ -21,6 +21,8 @@ struct Player (Scene) {
     bool areTexturesLoaded;
     TextureMap textureMap;
     Storyboard* currentStoryboard;
+    rl::RenderTexture2D viewport;
+    rl::Rectangle view;
 }
 
 fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
@@ -74,17 +76,24 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
 fn void? Player.update(&self) @dynamic {
     self.editor.audio.updateMusic();
     handleInput(self)!;
+
+    self.view = fitViewport(rl::getScreenWidth(), rl::getScreenHeight());
+
+    if (self.viewport.texture.width != (int)self.view.width || self.viewport.texture.height != (int)self.view.height) {
+        if (self.viewport.id != 0) rl::unloadRenderTexture(self.viewport);
+        self.viewport = rl::loadRenderTexture((int)self.view.width, (int)self.view.height);
+    }
 }
 
 fn void? Player.render(&self) @dynamic {
     float musicTime = self.editor.audio.getMusicTime();
-    rl::Vector2 offset = { self.editor.view.x, self.editor.view.y };
-    rl::beginTextureMode(self.editor.viewport);
+    rl::Vector2 offset = { self.view.x, self.view.y };
+    rl::beginTextureMode(self.viewport);
     {
         rl::clearBackground(rl::BLACK);
         long osbTime = (long)(musicTime * 1000);
         foreach (obj : self.currentStoryboard.objects) {
-            if (catch excuse = obj.render(&self.editor.view, &self.textureMap, osbTime)) {
+            if (catch excuse = obj.render(&self.view, &self.textureMap, osbTime)) {
                 io::printfn("Failed to render object: %s", excuse.description);
                 rl::endTextureMode();
                 return excuse~;
@@ -96,7 +105,7 @@ fn void? Player.render(&self) @dynamic {
 
     rl::beginBlendMode(rl::BLEND_ALPHA_PREMULTIPLY);
     {
-        rl::drawTextureRec(self.editor.viewport.texture, { 0, 0, self.editor.view.width, -self.editor.view.height }, offset, rl::WHITE);
+        rl::drawTextureRec(self.viewport.texture, { 0, 0, self.view.width, -self.view.height }, offset, rl::WHITE);
     }
     rl::endBlendMode();
     rl::drawFps(10, 10);
@@ -115,6 +124,7 @@ fn void? Player.deinit(&self) @dynamic {
 
     self.unloadTextures();
     self.textureMap.free();
+    rl::unloadRenderTexture(self.viewport);
 }
 
 fn SceneType Player.getType(&self) @dynamic => SceneType.PLAYER;
@@ -221,4 +231,22 @@ fn void? handleInput(Player* self) @private {
         self.editor.scene.requestSceneSwitch(MAIN_MENU, null);
         audioHandler.unloadMusic();
     }
+}
+
+<*
+ Calculates 16:9 viewport size based on provided width and height of the target draw area. Thanks Claude.
+*>
+fn rl::Rectangle fitViewport(int sw, int sh) @private {
+    int w = sw;
+    int h = sw * 9 / 16;
+
+    if (sw * 9 > sh * 16) {
+        w = sh * 16 / 9;
+        h = sh;
+    }
+
+    w = max(w, 1);
+    h = max(h, 1);
+
+    return { (float)((sw - w) / 2), (float)((sh - h) / 2), (float)w, (float)h };
 }
