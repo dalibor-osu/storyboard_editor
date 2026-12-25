@@ -12,7 +12,6 @@ faultdef PARSER_ERROR;
 
 fn Storyboard*? parse(Path filePath) {
     Storyboard* storyboard = mem::new(Storyboard);
-    storyboard.objects = mem::new(List{OsbObject*});
     storyboard.objects.init(mem);
     storyboard.path = filePath.copy(mem);
     @pool() {
@@ -53,7 +52,6 @@ fn Storyboard*? parse(Path filePath) {
                     } else {
                         currentObject.commands.free();
                         currentObject.info.filePath.free(mem);
-                        mem::free(currentObject.commands);
                         mem::free(currentObject);
                     }
                 }
@@ -62,7 +60,7 @@ fn Storyboard*? parse(Path filePath) {
             }
 
             if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
-            List{Command*} commands = parseCommand(line, &iterator)!;
+            List{Command} commands = parseCommand(line, &iterator)!;
             currentObject.commands.add_all(&commands);
         }
 
@@ -81,8 +79,8 @@ fn Storyboard*? parse(Path filePath) {
 }
 
 // 1 line may contain multiple commands written in shorthand or as a loop
-fn List{Command*}? parseCommand(String line, ArrayIterator{String}* iterator) {
-    List{Command*} commands;
+fn List{Command}? parseCommand(String line, ArrayIterator{String}* iterator) {
+    List{Command} commands;
     commands.init(tmem);
 
     String[] split = line.split(tmem, ",");
@@ -106,20 +104,20 @@ fn List{Command*}? parseCommand(String line, ArrayIterator{String}* iterator) {
     return commands;
 }
 
-fn void? parseLoop(String[] split, List{Command*}* commands, ArrayIterator{String}* iterator) {
+fn void? parseLoop(String[] split, List{Command}* commands, ArrayIterator{String}* iterator) {
     assert(split.len == 3);
     assert(split[0].ends_with("L"));
 
     long loopStartTime = (split[1].trim().to_long() ?? PARSER_ERROR~)!;
     long loopCount = (split[2].trim().to_long() ?? PARSER_ERROR~)!;
 
-    List{Command*} loopCommands;
+    List{Command} loopCommands;
     loopCommands.init(mem);
     defer loopCommands.free();
 
     while (iterator.hasNext() && (iterator.peek()!.starts_with("  ") || iterator.peek()!.starts_with("__"))) {
         String next = iterator.next()!;
-        List{Command*} currentCommands = parseCommand(next, iterator)!;
+        List{Command} currentCommands = parseCommand(next, iterator)!;
         loopCommands.add_all(&currentCommands);
     }
 
@@ -132,17 +130,13 @@ fn void? parseLoop(String[] split, List{Command*}* commands, ArrayIterator{Strin
     for (int i = 0; i < loopCount; i++) {
         long currentOffset = loopStartTime + currentIterationOffset;
         foreach (command : loopCommands) {
-            Command* clone = command.clone();
+            Command clone = command;
             clone.startTime += currentOffset;
             clone.endTime += currentOffset;
             commands.push(clone);
         }
 
         currentIterationOffset += loopDuration;
-    }
-
-    foreach (command : loopCommands) {
-        mem::free(command);
     }
 }
 
@@ -159,30 +153,30 @@ macro createAssignFn(
 
 fn void? parseFadeCommand(
     String[] split,
-    List{Command*}* commands
-) => parseSimpleCommand(split, commands, CommandType.FADE, createAssignFn("fade", "Opacity"));
+    List{Command}* commands
+) => parseSimpleCommand(split, commands, OsbCommandType.FADE, createAssignFn("fade", "Opacity"));
 
 fn void? parseRotateCommand(
     String[] split,
-    List{Command*}* commands
-) => parseSimpleCommand(split, commands, CommandType.ROTATE, createAssignFn("rotate", "Rotation"));
+    List{Command}* commands
+) => parseSimpleCommand(split, commands, OsbCommandType.ROTATE, createAssignFn("rotate", "Rotation"));
 
 fn void? parseScaleCommand(
     String[] split,
-    List{Command*}* commands
-) => parseSimpleCommand(split, commands, CommandType.SCALE, createAssignFn("scale", "Scale"));
+    List{Command}* commands
+) => parseSimpleCommand(split, commands, OsbCommandType.SCALE, createAssignFn("scale", "Scale"));
 
 fn void? parseMoveXCommand(
     String[] split,
-    List{Command*}* commands
-) => parseSimpleCommand(split, commands, CommandType.MOVE_X, createAssignFn("moveX", "X"));
+    List{Command}* commands
+) => parseSimpleCommand(split, commands, OsbCommandType.MOVE_X, createAssignFn("moveX", "X"));
 
 fn void? parseMoveYCommand(
     String[] split,
-    List{Command*}* commands
-) => parseSimpleCommand(split, commands, CommandType.MOVE_Y, createAssignFn("moveY", "Y"));
+    List{Command}* commands
+) => parseSimpleCommand(split, commands, OsbCommandType.MOVE_Y, createAssignFn("moveY", "Y"));
 
-fn void? parseSimpleCommand(String[] split, List{Command*}* commands, CommandType type, ValueAssignFn assignFn) {
+fn void? parseSimpleCommand(String[] split, List{Command}* commands, OsbCommandType type, ValueAssignFn assignFn) {
     assert(split.len >= 5);
 
     Command baseCommand = { .type = type };
@@ -190,18 +184,18 @@ fn void? parseSimpleCommand(String[] split, List{Command*}* commands, CommandTyp
     parseStartTimeEndTime(split, &baseCommand)!;
 
     if (split.len <= 6) {
-        Command* resultCommand = mem::new(Command, baseCommand);
+        Command resultCommand = baseCommand;
         float startValue = toFloat(split[4])!;
         float endValue = split.len == 5 ? startValue : toFloat(split[5])!;
 
-        assignFn(resultCommand, startValue, endValue);
+        assignFn(&resultCommand, startValue, endValue);
         commands.push(resultCommand);
         return;
     }
 
     long timeDiff = baseCommand.endTime - baseCommand.startTime;
     for (int i = 4; i < split.len - 1; i++) {
-        Command* currentCommand = mem::new(Command, baseCommand);
+        Command currentCommand = baseCommand;
         long offset = timeDiff * (long)(i - 4);
         currentCommand.startTime += offset;
         currentCommand.endTime += offset;
@@ -209,22 +203,22 @@ fn void? parseSimpleCommand(String[] split, List{Command*}* commands, CommandTyp
         float startValue = toFloat(split[i])!;
         float endValue = toFloat(split[i + 1])!;
 
-        assignFn(currentCommand, startValue, endValue);
+        assignFn(&currentCommand, startValue, endValue);
         commands.push(currentCommand);
     }
 }
 
-fn void? parseScaleVecCommand(String[] split, List{Command*}* commands) {
+fn void? parseScaleVecCommand(String[] split, List{Command}* commands) {
     assert(split.len >= 6);
     assert(split.len % 2 == 0);
     assert(split[0].ends_with("V"));
 
-    Command baseCommand = { .type = CommandType.SCALE_VEC };
+    Command baseCommand = { .type = OsbCommandType.SCALE_VEC };
     parseEasing(split, &baseCommand)!;
     parseStartTimeEndTime(split, &baseCommand)!;
 
     if (split.len <= 8) {
-        Command* resultCommand = mem::new(Command, baseCommand);
+        Command resultCommand = baseCommand;
         float startScaleX = toFloat(split[4])!;
         float startScaleY = toFloat(split[5])!;
         float endScaleX = split.len == 6 ? startScaleX : toFloat(split[6])!;
@@ -238,7 +232,7 @@ fn void? parseScaleVecCommand(String[] split, List{Command*}* commands) {
 
     long timeDiff = baseCommand.endTime - baseCommand.startTime;
     for (int i = 4; i < split.len - 3; i += 2) {
-        Command* currentCommand = mem::new(Command, baseCommand);
+        Command currentCommand = baseCommand;
         long offset = timeDiff * (long)((i - 4) / 2);
         currentCommand.startTime += offset;
         currentCommand.endTime += offset;
@@ -257,17 +251,17 @@ fn void? parseScaleVecCommand(String[] split, List{Command*}* commands) {
     }
 }
 
-fn void? parseMoveCommand(String[] split, List{Command*}* commands) {
+fn void? parseMoveCommand(String[] split, List{Command}* commands) {
     assert(split.len >= 6);
     assert(split.len % 2 == 0);
     assert(split[0].ends_with("M"));
 
-    Command baseCommand = { .type = CommandType.MOVE };
+    Command baseCommand = { .type = OsbCommandType.MOVE };
     parseEasing(split, &baseCommand)!;
     parseStartTimeEndTime(split, &baseCommand)!;
 
     if (split.len <= 8) {
-        Command* resultCommand = mem::new(Command, baseCommand);
+        Command resultCommand = baseCommand;
         float startX = toFloat(split[4])!;
         float startY = toFloat(split[5])!;
         float endX = split.len == 6 ? startX : toFloat(split[6])!;
@@ -280,7 +274,7 @@ fn void? parseMoveCommand(String[] split, List{Command*}* commands) {
 
     long timeDiff = baseCommand.endTime - baseCommand.startTime;
     for (int i = 4; i < split.len - 3; i += 2) {
-        Command* currentCommand = mem::new(Command, baseCommand);
+        Command currentCommand = baseCommand;
         long offset = timeDiff * (long)((i - 4) / 2);
         currentCommand.startTime += offset;
         currentCommand.endTime += offset;
@@ -294,17 +288,17 @@ fn void? parseMoveCommand(String[] split, List{Command*}* commands) {
     }
 }
 
-fn void? parseColorCommand(String[] split, List{Command*}* commands) {
+fn void? parseColorCommand(String[] split, List{Command}* commands) {
     assert(split.len >= 7);
     assert((split.len - 4) % 3 == 0);
     assert(split[0].ends_with("C"));
 
-    Command baseCommand = { .type = CommandType.COLOR };
+    Command baseCommand = { .type = OsbCommandType.COLOR };
     parseEasing(split, &baseCommand)!;
     parseStartTimeEndTime(split, &baseCommand)!;
 
     if (split.len <= 10) {
-        Command* resultCommand = mem::new(Command, baseCommand);
+        Command resultCommand = baseCommand;
         char startR = toChar(split[4])!;
         char startG = toChar(split[5])!;
         char startB = toChar(split[6])!;
@@ -319,7 +313,7 @@ fn void? parseColorCommand(String[] split, List{Command*}* commands) {
 
     long timeDiff = baseCommand.endTime - baseCommand.startTime;
     for (int i = 4; i < split.len - 5; i += 3) {
-        Command* currentCommand = mem::new(Command, baseCommand);
+        Command currentCommand = baseCommand;
         long offset = timeDiff * (long)((i - 4) / 3);
         currentCommand.startTime += offset;
         currentCommand.endTime += offset;
@@ -336,17 +330,17 @@ fn void? parseColorCommand(String[] split, List{Command*}* commands) {
     }
 }
 
-fn void? parseParameterCommand(String[] split, List{Command*}* commands) {
+fn void? parseParameterCommand(String[] split, List{Command}* commands) {
     assert(split.len == 5);
     assert(split[0].ends_with("P"));
 
-    Command* resultCommand = mem::new(Command);
-    parseEasing(split, resultCommand)!;
-    parseStartTimeEndTime(split, resultCommand)!;
-    resultCommand.type = CommandType.PARAMETER;
+    Command resultCommand;
+    parseEasing(split, &resultCommand)!;
+    parseStartTimeEndTime(split, &resultCommand)!;
+    resultCommand.type = OsbCommandType.PARAMETER;
 
     String trim = split[4].trim();
-    ParameterType? parameter = trim.len == 1 ? ParameterType::lookup_field(name, trim[0]) : PARSER_ERROR~;
+    ParameterCommandType? parameter = trim.len == 1 ? ParameterCommandType::lookup_field(name, trim[0]) : PARSER_ERROR~;
 
     if (catch parameter) {
         return PARSER_ERROR~;
@@ -370,14 +364,13 @@ fn OsbObject*? parseObject(String line) {
     }
 
     OsbObjectInfo info;
-    info.layer = (Layer::lookup_field(name, split[1]) ?? PARSER_ERROR~)!;
+    info.layer = (OsbLayer::lookup_field(name, split[1]) ?? PARSER_ERROR~)!;
     info.origin = (Origin::lookup_field(name, split[2]) ?? PARSER_ERROR~)!;
 
     info.filePath = split[3].trim().trim("\"").treplace("\\", "/").copy(mem);
     info.pathHash = util::textureKey(info.filePath);
     info.initPos = ((PositionLocal) { .x = split[4].to_float(), .y = split[5].to_float() } ?? PARSER_ERROR~)!;
 
-    obj.commands = mem::new(List{Command*});
     obj.commands.init(mem);
     obj.info = info;
 
@@ -392,7 +385,7 @@ fn OsbObject*? parseObject(String line) {
         return excuse~;
     }
 
-    LoopType? loopType = LoopType::lookup_field(name, split[8].trim()) ?? PARSER_ERROR~;
+    OsbAnimationLoopType? loopType = OsbAnimationLoopType::lookup_field(name, split[8].trim()) ?? PARSER_ERROR~;
     if (catch excuse = loopType) {
         io::printn("Failed to parse loopType");
         return excuse~;

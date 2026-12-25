@@ -10,7 +10,7 @@ import storyboard_editor::editor;
 import rl;
 
 struct OsbObjectInfo {
-    Layer layer;
+    OsbLayer layer;
     Origin origin;
     String filePath;
     PositionLocal initPos;
@@ -20,14 +20,14 @@ struct OsbObjectInfo {
 struct OsbAnimation {
     uint frameCount;
     float frameDelay;
-    LoopType loopType;
+    OsbAnimationLoopType loopType;
 }
 
 struct OsbObject {
     long startTime;
     long endTime;
     OsbObjectInfo info;
-    List{Command*}* commands;
+    List{Command} commands;
     OsbObjectType type;
     OsbAnimation animationInfo;
 }
@@ -88,15 +88,15 @@ fn void? OsbObject.render(&self, rl::Rectangle* view, TextureMap* textureMap, lo
 fn void OsbObject.updateBounds(&self) {
     self.startTime = long::max;
     self.endTime = long::min;
-    foreach (command : *self.commands) {
+    foreach (command : self.commands) {
         self.startTime = min(self.startTime, command.startTime);
         self.endTime = max(self.endTime, command.endTime);
     }
 }
 
-fn bool OsbObject.hasParameterAt(&self, ParameterType type, long time) {
+fn bool OsbObject.hasParameterAt(&self, ParameterCommandType type, long time) {
     foreach (command : self.commands) {
-        if (command.type != CommandType.PARAMETER || command.parameter.type != type) continue;
+        if (command.type != OsbCommandType.PARAMETER || command.parameter.type != type) continue;
         if (command.startTime > time) continue;
         if (command.startTime == command.endTime || command.endTime >= time) return true;
     }
@@ -106,12 +106,12 @@ fn bool OsbObject.hasParameterAt(&self, ParameterType type, long time) {
 
 fn bool OsbObject.hasActiveCommandAt(&self, long time) => self.startTime <= time && self.endTime >= time;
 
-fn Command* OsbObject.getLastValidCommandAt(&self, CommandType commandType, long time) {
-    foreach_r (command : self.commands) {
+fn Command* OsbObject.getLastValidCommandAt(&self, OsbCommandType commandType, long time) {
+    foreach_r (&command : self.commands) {
         if (command.type == commandType && command.startTime <= time) return command;
     }
 
-    foreach (command : self.commands) {
+    foreach (&command : self.commands) {
         if (command.type == commandType) return command;
     }
 
@@ -119,7 +119,7 @@ fn Command* OsbObject.getLastValidCommandAt(&self, CommandType commandType, long
 }
 
 fn float OsbObject.getRotationAt(&self, long time) {
-    Command* cmd = self.getLastValidCommandAt(CommandType.ROTATE, time);
+    Command* cmd = self.getLastValidCommandAt(OsbCommandType.ROTATE, time);
     if (cmd == null) return 0f;
     if (cmd.endTime <= time) return cmd.rotate.endRotation;
 
@@ -127,7 +127,7 @@ fn float OsbObject.getRotationAt(&self, long time) {
 }
 
 fn float OsbObject.getFadeAt(&self, long time) {
-    Command* cmd = self.getLastValidCommandAt(CommandType.FADE, time);
+    Command* cmd = self.getLastValidCommandAt(OsbCommandType.FADE, time);
     if (cmd == null) return 1f;
     if (cmd.endTime <= time) return cmd.fade.endOpacity;
 
@@ -135,7 +135,7 @@ fn float OsbObject.getFadeAt(&self, long time) {
 }
 
 fn util::Color OsbObject.getColorAt(&self, long time) {
-    Command* cmd = self.getLastValidCommandAt(CommandType.COLOR, time);
+    Command* cmd = self.getLastValidCommandAt(OsbCommandType.COLOR, time);
     if (cmd == null) return { .r = 255, .g = 255, .b = 255 };
     if (cmd.endTime <= time) return cmd.color.endColor;
 
@@ -147,9 +147,9 @@ fn util::Color OsbObject.getColorAt(&self, long time) {
 }
 
 fn PositionLocal OsbObject.getPositionAt(&self, long time) {
-    Command* cmdMove = self.getLastValidCommandAt(CommandType.MOVE, time);
-    Command* cmdMoveX = self.getLastValidCommandAt(CommandType.MOVE_X, time);
-    Command* cmdMoveY = self.getLastValidCommandAt(CommandType.MOVE_Y, time);
+    Command* cmdMove = self.getLastValidCommandAt(OsbCommandType.MOVE, time);
+    Command* cmdMoveX = self.getLastValidCommandAt(OsbCommandType.MOVE_X, time);
+    Command* cmdMoveY = self.getLastValidCommandAt(OsbCommandType.MOVE_Y, time);
 
     if (!cmdMove && !cmdMoveX && !cmdMoveY) {
         return self.info.initPos;
@@ -172,8 +172,8 @@ fn PositionLocal OsbObject.getPositionAt(&self, long time) {
 }
 
 fn ScaleVec OsbObject.getScaleAt(&self, long time) {
-    Command* cmdScale = self.getLastValidCommandAt(CommandType.SCALE, time);
-    Command* cmdScaleVec = self.getLastValidCommandAt(CommandType.SCALE_VEC, time);
+    Command* cmdScale = self.getLastValidCommandAt(OsbCommandType.SCALE, time);
+    Command* cmdScaleVec = self.getLastValidCommandAt(OsbCommandType.SCALE_VEC, time);
 
     ScaleVec result = { .x = 1, .y = 1 };
 
@@ -234,12 +234,12 @@ fn uint OsbObject.getFrameAt(&self, long time) {
     OsbAnimation* animation = &self.animationInfo;
     if (animation.frameCount == 0 || animation.frameDelay == 0) return 0;
 
-    long startTime = (*self.commands)[0].startTime;
+    long startTime = self.commands[0].startTime;
     long frame = (long)(max(time - startTime, 0) / animation.frameDelay);
-    if (animation.loopType == LoopType.LOOP_ONCE) return (uint)min(frame, (long)animation.frameCount - 1);
+    if (animation.loopType == OsbAnimationLoopType.LOOP_ONCE) return (uint)min(frame, (long)animation.frameCount - 1);
     return (uint)(frame % animation.frameCount);
 }
 
 fn void OsbObject.sortCommands(&self) {
-    mergesort(self.commands, fn int (Command* a, Command* b) => compare_to(a.startTime, b.startTime));
+    mergesort(&self.commands, fn int (Command* a, Command* b) => compare_to(a.startTime, b.startTime));
 }

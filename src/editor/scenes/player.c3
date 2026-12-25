@@ -7,6 +7,7 @@ import storyboard_editor::osu::storyboard;
 import storyboard_editor::util;
 import storyboard_editor::parser;
 import storyboard_editor::editor::audio_handler;
+import storyboard_editor::osu::mapset;
 
 struct PlayerInitPayload {
     Path mapsetPath;
@@ -23,6 +24,7 @@ struct Player (Scene) {
     Storyboard* currentStoryboard;
     rl::RenderTexture2D viewport;
     rl::Rectangle view;
+    Mapset mapset;
 }
 
 fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
@@ -38,39 +40,18 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
     self.textureMap.init(mem);
     self.currentStoryboard = null;
 
-    io::printfn("Provided mapset path:\t%s", self.mapsetPath);
-
-    if (!mapset::validateMapsetDir(self.mapsetPath)) {
+    if (catch self.mapset.init(self.mapsetPath)) {
         io::printfn("Provided path doesn't seem to be an osu mapset path: %s", self.mapsetPath);
         return LOAD_ERROR~;
     }
 
-    Path? osbPath = mapset::resolveOsbPath(self.mapsetPath);
+    Path? osbPath = self.mapset.getOsbPath();
     if (catch osbPath) return LOAD_ERROR~;
     self.osbPath = osbPath;
-    io::printfn("Resolved osbPath:\t%s", self.osbPath);
     defer catch osbPath.free(mem);
 
-    Path? osuPath = mapset::resolveOsuPath(self.mapsetPath);
-    if (catch osuPath) return LOAD_ERROR~;
-    self.osuPath = osuPath;
-    io::printfn("Resolved osuPath:\t%s", self.osuPath);
-    defer catch osuPath.free(mem);
-
-    String? audioFileName = mapset::resolveAudioPathFromOsuFile(self.osuPath);
-    if (catch audioFileName) return LOAD_ERROR~;
-    io::printfn("Resolved audioFile:\t%s", audioFileName);
-    defer audioFileName.free(mem);
-
-    Path? audioPath = self.mapsetPath.append(mem, audioFileName);
-    if (catch audioPath) return LOAD_ERROR~;
-    self.audioPath = audioPath;
-    io::printfn("Resolved audioPath:\t%s", self.audioPath);
-    defer catch audioPath.free(mem);
-
-
     self.loadStoryboard(self.osbPath)!;
-    self.editor.audio.loadAndPlayMusic(self.audioPath);
+    self.editor.audio.loadAndPlayMusic(self.mapset.audioPath);
     self.onResize();
 }
 
@@ -128,6 +109,7 @@ fn void? Player.deinit(&self) @dynamic {
     self.unloadTextures();
     self.textureMap.free();
     rl::unloadRenderTexture(self.viewport);
+    self.mapset.deinit();
 }
 
 fn SceneType Player.getType(&self) @dynamic => SceneType.PLAYER;

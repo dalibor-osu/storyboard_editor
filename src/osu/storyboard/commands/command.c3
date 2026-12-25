@@ -4,7 +4,7 @@ struct Command {
     Easing easing;
     long startTime;
     long endTime;
-    CommandType type;
+    OsbCommandType type;
     union {
         FadeCommand fade;
         MoveCommand move;

@@ -1,4 +1,4 @@
-module storyboard_editor::osu::storyboard;
+module storyboard_editor::osu;
 
 import storyboard_editor::util;
 
@@ -40,7 +40,7 @@ enum Easing : int {
     BOUNCE_IN_OUT,
 }
 
-enum CommandType {
+enum OsbCommandType {
     FADE,
     MOVE,
     MOVE_X,
@@ -52,13 +52,13 @@ enum CommandType {
     PARAMETER
 }
 
-enum ParameterType : (char name) {
+enum ParameterCommandType : (char name) {
     FLIP_HORIZONTAL { 'H' },
     FLIP_VERTICAL { 'V' },
     ADDITIVE_COLOR { 'A' }
 }
 
-enum Layer : (String name) {
+enum OsbLayer : (String name) {
     BACKGROUND { "Background" },
     FAIL { "Fail" },
     PASS { "Pass" },
@@ -104,7 +104,7 @@ fn Vector2f Origin.getAnchor(&self) {
     }
 }
 
-enum LoopType : (String name) {
+enum OsbAnimationLoopType : (String name) {
     LOOP_FOREVER { "LoopForever" },
     LOOP_ONCE { "LoopOnce" }
 }
@@ -112,4 +112,23 @@ enum LoopType : (String name) {
 enum OsbObjectType : (String name) {
     SPRITE { "Sprite" },
     ANIMATION { "Animation" }
+}
+
+enum SampleSet : (String name) {
+    NORMAL { "Normal" },
+    SOFT { "Soft" },
+    DRUM { "Drum" },
+}
+
+enum GameMode {
+    OSU,
+    TAIKO,
+    CATCH,
+    MAINA
+}
+
+enum OverlayPosition : (String name) {
+    NO_CHANGE { "NoChange" },
+    BELOW { "Below" },
+    ABOVE { "Above" },
 }

@@ -31,7 +31,12 @@ fn void SceneHandler.deinit(&self) {
 }
 
 fn void? SceneHandler.update(&self) {
-    if (self.switchState.isSwitchRequested) switchScene(self)!;
+    if (self.switchState.isSwitchRequested) {
+        if (catch excuse = switchScene(self)) {
+            io::printfn("Failed to switch scene | %s", excuse.description);
+            return excuse~;
+        }
+    }
     if (self.currentScene == null) return;
 
     self.currentScene.update()!;

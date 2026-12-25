@@ -4,6 +4,7 @@ import rl;
 import storyboard_editor;
 import storyboard_editor::editor;
 import std::hash::a5hash;
+import std::io::path;
 
 const int STORYBOARD_VIEWPORT_WIDTH = 640;
 const int STORYBOARD_VIEWPORT_HEIGHT = 480;
@@ -51,3 +52,14 @@ fn rl::Vector2 Vector2f.toRLVector2(&self) {
 fn ulong textureKey(String path) => a5hash::hash(path);
 
 macro Vector2i getScreenSize() => { .x = rl::getScreenWidth(), .y = rl::getScreenHeight() };
+
+fn PathList? listFilesInDir(Path basePath, String mask = "") {
+    if (!path::is_dir(basePath)) NOT_FOUND;
+    PathList? matchingFiles = path::ls(mem, basePath, mask: mask, relative: false);
+    if (catch excuse = matchingFiles) {
+        io::printfn("Failed to list dir: %s", basePath);
+        return excuse~;
+    }
+
+    return matchingFiles;
+}
