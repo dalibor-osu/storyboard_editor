@@ -27,18 +27,21 @@ alias PositionLocal = Vector2f;
 
 alias ScaleVec = Vector2f;
 
-macro viewportRatio(EditorState* state) {
-    return STORYBOARD_VIEWPORT_HEIGHT / state.view.height;
+<* @param [in] view *>
+macro viewportRatio(rl::Rectangle* view) {
+    return STORYBOARD_VIEWPORT_HEIGHT / view.height;
 }
 
-fn PositionGlobal PositionLocal.toGlobal(&self, EditorState* state) {
-    float r = viewportRatio(state);
-    return { .x = (self.x + (state.view.width * r - STORYBOARD_VIEWPORT_WIDTH) / 2) / r, .y = self.y / r };
+<* @param [in] view *>
+fn PositionGlobal PositionLocal.toGlobal(&self, rl::Rectangle* view) {
+    float r = viewportRatio(view);
+    return { .x = (self.x + (view.width * r - STORYBOARD_VIEWPORT_WIDTH) / 2) / r, .y = self.y / r };
 }
 
-fn PositionLocal PositionGlobal.toLocal(&self, EditorState* state) {
-    float r = viewportRatio(state);
-    return { .x = r * (self.x - (state.view.width * r - 640) / 2), .y = self.y * r };
+<* @param [in] view *>
+fn PositionLocal PositionGlobal.toLocal(&self, rl::Rectangle* view) {
+    float r = viewportRatio(view);
+    return { .x = r * (self.x - (view.width * r - 640) / 2), .y = self.y * r };
 }
 
 fn rl::Vector2 Vector2f.toRLVector2(&self) {

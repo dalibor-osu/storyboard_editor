@@ -32,7 +32,11 @@ struct OsbObject {
     OsbAnimation animationInfo;
 }
 
-fn void? OsbObject.render(&self, EditorState* state, long time) {
+<*
+ @param [in] view
+ @param [in] textureMap
+*>
+fn void? OsbObject.render(&self, rl::Rectangle* view, TextureMap* textureMap, long time) {
     if (!self.hasActiveCommandAt(time)) {
         return;
     }
@@ -50,18 +54,18 @@ fn void? OsbObject.render(&self, EditorState* state, long time) {
     bool isVerticallyFlipped = self.hasParameterAt(FLIP_VERTICAL, time);
 
     ulong textureHash = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
-    rl::Texture2D texture = state.textureMap[textureHash]!;
+    rl::Texture2D texture = (*textureMap)[textureHash]!;
     rl::Color color = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
 
-    float width = texture.width * scale.x / util::viewportRatio(state);
-    float height = texture.height * scale.y / util::viewportRatio(state);
+    float width = texture.width * scale.x / util::viewportRatio(view);
+    float height = texture.height * scale.y / util::viewportRatio(view);
 
     if (scale.x < 0) isHorizontallyFlipped = !isHorizontallyFlipped;
     if (scale.y < 0) isVerticallyFlipped = !isVerticallyFlipped;
     width = math::abs(width);
     height = math::abs(height);
 
-    PositionGlobal pos = localPos.toGlobal(state);
+    PositionGlobal pos = localPos.toGlobal(view);
     Vector2f anchor = self.info.origin.getAnchor();
 
     rl::Rectangle source = { 0, 0, texture.width, texture.height };

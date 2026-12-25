@@ -32,13 +32,20 @@ fn void AudioHandler.pauseMusic(&self) {
     self.isMusicPlaying = false;
 }
 
+fn void AudioHandler.resumeMusic(&self) {
+    if (self.isMusicPlaying || !self.isMusicLoaded) return;
+
+    self.music.resumeStream();
+    self.isMusicPlaying = true;
+}
+
 fn void AudioHandler.toggleMusic(&self) {
     if (!self.isMusicLoaded) return;
 
     if (self.isMusicPlaying) {
         self.pauseMusic();
     } else {
-        self.playMusic();
+        self.resumeMusic();
     }
 }
 
@@ -68,8 +75,10 @@ fn rl::Music AudioHandler.loadAndPlayMusic(&self, Path path) {
 fn void AudioHandler.unloadMusic(&self) {
     if (!self.isMusicLoaded) return;
 
+    self.music.stopStream();
     self.music.unloadStream();
     self.isMusicLoaded = false;
+    self.isMusicPlaying = false;
 }
 
 fn void AudioHandler.updateMusic(&self) {

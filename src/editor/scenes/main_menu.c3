@@ -12,7 +12,8 @@ struct MainMenu (Scene) {
     DialogJob* dialogJob;
 }
 
-fn void MainMenu.init(&self, Editor* editor) @dynamic {
+fn void? MainMenu.init(&self, Editor* editor, any initPayload) @dynamic {
+    self.editor = editor;
     self.playButton.init(editor, "Play!");
     self.dialogJob = null;
     self.playButton.registerCallback(self, fn void (mainMenu) {
@@ -46,7 +47,9 @@ fn void? MainMenu.handleDialogResult(&self) {
 
     switch (job.error) {
         case { }:
-            io::printfn("Selected: %s", job.path);
+            PlayerInitPayload* payload = mem::new(PlayerInitPayload);
+            payload.mapsetPath = job.path.to_absolute_path(mem)!;
+            self.editor.scene.requestSceneSwitch(PLAYER, payload);
         case nfd::CANCELLED:
             io::printn("Cancelled");
         default:
@@ -62,9 +65,11 @@ fn void? MainMenu.render(&self) @dynamic {
     };
 }
 
-fn void MainMenu.deinit(&self) @dynamic {
+fn void? MainMenu.deinit(&self) @dynamic {
     self.playButton.deinit();
 }
+
+fn SceneType MainMenu.getType(&self) @dynamic => SceneType.MAIN_MENU;
 
 fn void MainMenu.onResize(&self, int width, int height) @dynamic {
 }
