@@ -55,7 +55,7 @@ fn void? OsbObject.render(&self, rl::Rectangle* view, TextureMap* textureMap, lo
 
     ulong textureHash = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
     rl::Texture2D texture = (*textureMap)[textureHash]!;
-    rl::Color color = { osbColor.r, osbColor.g, osbColor.b, (char)(fade * 255) };
+    rl::Color color = { (char)(osbColor.r * fade), (char)(osbColor.g * fade), (char)(osbColor.b * fade), (char)(fade * 255) };
 
     float width = texture.width * scale.x / util::viewportRatio(view);
     float height = texture.height * scale.y / util::viewportRatio(view);
@@ -73,7 +73,7 @@ fn void? OsbObject.render(&self, rl::Rectangle* view, TextureMap* textureMap, lo
     if (isVerticallyFlipped) source.height = -source.height;
 
     bool isAdditive = self.hasParameterAt(ADDITIVE_COLOR, time);
-    rl::beginBlendMode(isAdditive ? rl::BLEND_ADDITIVE : rl::BLEND_ALPHA);
+    rl::beginBlendMode(isAdditive ? rl::BLEND_ADD_COLORS : rl::BLEND_ALPHA_PREMULTIPLY);
 
     rl::drawTexturePro(
         texture,
@@ -175,7 +175,7 @@ fn ScaleVec OsbObject.getScaleAt(&self, long time) {
     Command* cmdScale = self.getLastValidCommandAt(CommandType.SCALE, time);
     Command* cmdScaleVec = self.getLastValidCommandAt(CommandType.SCALE_VEC, time);
 
-    if (!cmdScale && !cmdScaleVec) return { .x = 1, .y = 1 };
+    ScaleVec result = { .x = 1, .y = 1 };
 
     if (cmdScale != null) {
         float scale = easeAtTime(
@@ -186,27 +186,30 @@ fn ScaleVec OsbObject.getScaleAt(&self, long time) {
             cmdScale.scale.endScale,
             cmdScale.easing
         );
-        return { .x = scale, .y = scale };
+        result.x *= scale;
+        result.y *= scale;
     }
 
-    return {
-        .x = easeAtTime(
+    if (cmdScaleVec != null) {
+        result.x *= easeAtTime(
             cmdScaleVec.startTime,
             cmdScaleVec.endTime,
             time,
             cmdScaleVec.scaleVec.startScaleX,
             cmdScaleVec.scaleVec.endScaleX,
             cmdScaleVec.easing
-        ),
-        .y = easeAtTime(
+        );
+        result.y *= easeAtTime(
             cmdScaleVec.startTime,
             cmdScaleVec.endTime,
             time,
             cmdScaleVec.scaleVec.startScaleY,
             cmdScaleVec.scaleVec.endScaleY,
             cmdScaleVec.easing
-        )
-    };
+        );
+    }
+
+    return result;
 }
 
 fn ulong OsbObject.getFrameHashAt(&self, long time) {

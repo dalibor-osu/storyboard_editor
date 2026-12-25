@@ -1,5 +1,6 @@
 module storyboard_editor::editor;
 
+import rl;
 import std::io;
 import std::collections::map;
 import storyboard_editor::editor::scenes;
@@ -32,7 +33,13 @@ fn void SceneHandler.deinit(&self) {
 fn void? SceneHandler.update(&self) {
     if (self.switchState.isSwitchRequested) switchScene(self)!;
     if (self.currentScene == null) return;
+
     self.currentScene.update()!;
+}
+
+fn void? SceneHandler.onResize(&self) {
+    if (self.currentScene == null || !&self.currentScene.onResize) return;
+    self.currentScene.onResize();
 }
 
 fn void? SceneHandler.render(&self) {

@@ -2,6 +2,7 @@ module storyboard_editor::editor::scenes;
 
 import rl;
 import nfd;
+import raygui;
 import std::io;
 import storyboard_editor::editor::components;
 import storyboard_editor::util::file_dialog;
@@ -14,7 +15,10 @@ struct MainMenu (Scene) {
 
 fn void? MainMenu.init(&self, Editor* editor, any initPayload) @dynamic {
     self.editor = editor;
+
     self.playButton.init(editor, "Play!");
+    updatePlayButtonSizeAndPosition(self);
+
     self.dialogJob = null;
     self.playButton.registerCallback(self, fn void (mainMenu) {
         MainMenu* parent = anycast(mainMenu, MainMenu)!!;
@@ -30,6 +34,9 @@ fn void? MainMenu.init(&self, Editor* editor, any initPayload) @dynamic {
 }
 
 fn void? MainMenu.update(&self) @dynamic {
+    handleMenuInput(self);
+    if (self.editor.isCloseRequested) return;
+
     self.handleDialogResult()!;
     self.playButton.update();
 }
@@ -58,11 +65,8 @@ fn void? MainMenu.handleDialogResult(&self) {
 }
 
 fn void? MainMenu.render(&self) @dynamic {
+    rl::clearBackground(rl::GRAY);
     self.playButton.render();
-    @pool() {
-        String time = string::format(tmem, "%f.2", rl::getTime());
-        rl::drawText(time.zstr_tcopy(), 100, 100, 20, rl::RAYWHITE);
-    };
 }
 
 fn void? MainMenu.deinit(&self) @dynamic {
@@ -71,5 +75,24 @@ fn void? MainMenu.deinit(&self) @dynamic {
 
 fn SceneType MainMenu.getType(&self) @dynamic => SceneType.MAIN_MENU;
 
-fn void MainMenu.onResize(&self, int width, int height) @dynamic {
+fn void MainMenu.onResize(&self) @dynamic {
+    updatePlayButtonSizeAndPosition(self);
+}
+
+fn void updatePlayButtonSizeAndPosition(MainMenu* self) @private {
+    Vector2i* screenSize = &self.editor.windowSize;
+
+    float buttonWidth = (float)screenSize.x / 5;
+    self.playButton.size = { buttonWidth, buttonWidth * 9 / 16 };
+
+    self.playButton.position = {
+        (float)screenSize.x / 2 - self.playButton.size[0] / 2,
+        (float)screenSize.y / 2 - self.playButton.size[1] / 2,
+    };
+}
+
+fn void handleMenuInput(MainMenu* self) @private {
+    if (rl::isKeyPressed(rl::KEY_ESCAPE)) {
+        self.editor.requestClose();
+    }
 }

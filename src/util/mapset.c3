@@ -2,6 +2,7 @@ module storyboard_editor::util::mapset;
 
 import std::io::file;
 import std::io::path;
+import std::core::string::conv;
 
 excuse OSU_ERROR;
 
@@ -37,7 +38,12 @@ fn bool validateMapsetDir(Path basePath) {
     };
 }
 
-fn String? resolveAudioPathFromOsuFile(Path osuPath) {
+fn String? resolveAudioPathFromOsuFile(Path osuPath) => resolveStringValueFromOsuFile(osuPath, "AudioFilename");
+
+fn float? resloveFloatValueFromOsuFile(Path osuPath, String key) => resolveStringValueFromOsuFile(osuPath, key).to_float();
+fn float? resloveFloatIntFromOsuFile(Path osuPath, String key) => resolveStringValueFromOsuFile(osuPath, key).to_int();
+
+fn String? resolveStringValueFromOsuFile(Path osuPath, String key) {
     File? f = file::open(osuPath, "rb");
     if (catch excuse = f) {
         io::printfn("Failed to open file: %s", osuPath);
@@ -46,11 +52,12 @@ fn String? resolveAudioPathFromOsuFile(Path osuPath) {
 
     defer f.close();
     @pool() {
+        String finalKey = key.concat(tmem, ":");
         while (try line = io::treadline(&f)) {
-            if (!line.trim().starts_with("AudioFilename:")) continue;
+            if (!line.trim().starts_with(finalKey)) continue;
             String[] split = line.split(tmem, " ", 2);
             if (split.len < 2) {
-                io::printn("Failed to resolve audio file name from .osu file.");
+                io::printfn("Failed to value of key: \'%s\' from .osu file.", key);
                 return OSU_ERROR~;
             }
 
@@ -58,6 +65,6 @@ fn String? resolveAudioPathFromOsuFile(Path osuPath) {
         }
     };
 
-    io::printn("Failed to resolve audio file name from .osu file.");
+    io::printfn("Failed to find key: \'%s\' in .osu file.", key);
     return OSU_ERROR~;
 }

@@ -10,6 +10,8 @@ import storyboard_editor::editor::audio_handler;
 struct Editor {
     Allocator allocator;
     double windowTime;
+    bool isCloseRequested;
+    Vector2i windowSize;
 
     AudioHandler audio;
     SceneHandler scene;
@@ -26,6 +28,7 @@ fn void? Editor.init(&self, Allocator allocator) {
 
     self.audio.init();
     self.scene.init(self)!;
+    self.windowSize = util::getScreenSize();
 }
 
 fn void Editor.deinit(&self) {
@@ -38,7 +41,11 @@ fn void Editor.deinit(&self) {
 
 
 fn void? Editor.runRenderLoop(&self) {
-    while MAIN: (!rl::windowShouldClose()) {
+    while MAIN: (!self.isCloseRequested && !rl::windowShouldClose()) {
+        if (rl::isWindowResized()) {
+            self.windowSize = util::getScreenSize();
+            self.scene.onResize()!;
+        }
         self.scene.update()!;
 
         rl::beginDrawing();
@@ -47,3 +54,5 @@ fn void? Editor.runRenderLoop(&self) {
         rl::endDrawing();
     }
 }
+
+fn void Editor.requestClose(&self) => self.isCloseRequested = true;

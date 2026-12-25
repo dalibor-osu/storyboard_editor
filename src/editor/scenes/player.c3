@@ -71,13 +71,16 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
 
     self.loadStoryboard(self.osbPath)!;
     self.editor.audio.loadAndPlayMusic(self.audioPath);
+    self.onResize();
 }
 
 fn void? Player.update(&self) @dynamic {
     self.editor.audio.updateMusic();
     handleInput(self)!;
+}
 
-    self.view = fitViewport(rl::getScreenWidth(), rl::getScreenHeight());
+fn void Player.onResize(&self) @dynamic {
+    self.view = fitViewport(self.editor.windowSize.x, self.editor.windowSize.y);
 
     if (self.viewport.texture.width != (int)self.view.width || self.viewport.texture.height != (int)self.view.height) {
         if (self.viewport.id != 0) rl::unloadRenderTexture(self.viewport);
@@ -168,9 +171,7 @@ fn void? Player.loadTextures(&self) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
-                rl::Image image = rl::loadImage(imagePath.zstr_tcopy());
-                rl::Texture2D texture = rl::loadTextureFromImage(image);
-                rl::unloadImage(image);
+                rl::Texture2D texture = loadFilteredTexture(imagePath.zstr_tcopy());
                 self.textureMap.set(obj.info.pathHash, texture);
                 continue;
             }
@@ -184,9 +185,7 @@ fn void? Player.loadTextures(&self) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
-                rl::Image image = rl::loadImage(imagePath.zstr_tcopy());
-                rl::Texture2D texture = rl::loadTextureFromImage(image);
-                rl::unloadImage(image);
+                rl::Texture2D texture = loadFilteredTexture(imagePath.zstr_tcopy());
                 self.textureMap.set(util::textureKey(framePath), texture);
             }
         }
@@ -249,4 +248,16 @@ fn rl::Rectangle fitViewport(int sw, int sh) @private {
     h = max(h, 1);
 
     return { (float)((sw - w) / 2), (float)((sh - h) / 2), (float)w, (float)h };
+}
+
+fn rl::Texture2D loadFilteredTexture(ZString path) @private {
+    rl::Image image = rl::loadImage(path);
+    defer rl::unloadImage(image);
+    image.alphaPremultiply();
+
+    rl::Texture2D texture = rl::loadTextureFromImage(image);
+    texture.genMipmaps();
+    texture.setFilter(rl::TEXTURE_FILTER_TRILINEAR);
+    texture.setWrap(rl::TEXTURE_WRAP_CLAMP);
+    return texture;
 }

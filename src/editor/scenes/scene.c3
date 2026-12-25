@@ -11,5 +11,5 @@ interface Scene {
     fn void? render();
     fn void? deinit();
     fn SceneType getType();
-    fn void onResize(int width, int height) @optional;
+    fn void onResize() @optional;
 }

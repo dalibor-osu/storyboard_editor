@@ -49,3 +49,5 @@ fn rl::Vector2 Vector2f.toRLVector2(&self) {
 }
 
 fn ulong textureKey(String path) => a5hash::hash(path);
+
+macro Vector2i getScreenSize() => { .x = rl::getScreenWidth(), .y = rl::getScreenHeight() };
