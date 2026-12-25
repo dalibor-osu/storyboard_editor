@@ -4,3 +4,4 @@ brace_style: K&R
 max_line_length: 140
 else_on_newline: false
 align_assignments: false
+newline_at_eof: true
