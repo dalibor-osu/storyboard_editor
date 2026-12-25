@@ -101,7 +101,11 @@ fn int runApp(String[] args) {
     defer audioPath.free(mem);
 
     Editor editor;
-    editor.init(mem);
+    if (catch editor.init(mem)) {
+        io::printn("Failed to init editor");
+        return 1;
+    }
+
     defer editor.deinit();
 
     if (catch excuse = editor.loadStoryboard(osbPath)) {

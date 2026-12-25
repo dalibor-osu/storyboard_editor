@@ -17,7 +17,7 @@ struct Editor {
     SceneHandler scene;
 }
 
-fn void Editor.init(&self, Allocator allocator) {
+fn void? Editor.init(&self, Allocator allocator) {
     self.allocator = allocator;
     self.state.init(allocator);
 

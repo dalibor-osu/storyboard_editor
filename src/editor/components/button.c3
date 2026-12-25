@@ -4,14 +4,19 @@ import rl;
 import raygui;
 import std::collections::list;
 
-alias ButtonCallback = fn void(Editor* editor);
+alias ButtonCallback = fn void(any payload);
+
+struct ButtonCallbackWrapper @private {
+    ButtonCallback callback;
+    any payload;
+}
 
 struct Button {
     Editor* editor;
     ZString text;
     float[<2>] position;
     float[<2>] size;
-    List{ButtonCallback} callbacks;
+    List{ButtonCallbackWrapper} callbacks;
     bool wasPressedLastFrame;
 }
 
@@ -30,20 +35,23 @@ fn void Button.deinit(&self) {
     self.callbacks.free();
 }
 
-fn void Button.registerCallback(&self, ButtonCallback callback) {
-    self.callbacks.push(callback);
+fn void Button.registerCallback(&self, any payload, ButtonCallback callback) {
+    self.callbacks.push({ .callback = callback, .payload = payload });
 }
 
 fn void Button.unregisterCallback(&self, ButtonCallback callback) {
-    self.callbacks.remove_item(callback);
+    self.callbacks.remove_using_test(
+        fn bool (ButtonCallbackWrapper* item, any context) => item.callback == context.as(ButtonCallback),
+        &callback
+    );
 }
 
 fn void Button.update(&self) {
     defer self.wasPressedLastFrame = false;
     if (!self.wasPressedLastFrame) return;
 
-    foreach (callback : self.callbacks) {
-        callback(self.editor);
+    foreach (callbackWrapper : self.callbacks) {
+        callbackWrapper.callback(callbackWrapper.payload);
     }
 }
 
