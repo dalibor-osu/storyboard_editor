@@ -44,13 +44,17 @@ fn void? Editor.runRenderLoop(&self) {
     while MAIN: (!self.isCloseRequested && !rl::windowShouldClose()) {
         if (rl::isWindowResized()) {
             self.windowSize = util::getScreenSize();
-            self.scene.onResize()!;
+            self.scene.needsLayout = true;
         }
         self.scene.update()!;
 
+        UiContext ui;
+        ui.begin(self.windowSize.x, self.windowSize.y, rl::getMousePosition());
+        self.scene.layout(&ui);
+
         rl::beginDrawing();
         rl::clearBackground(rl::BLACK);
-        self.scene.render()!;
+        self.scene.render(&ui)!;
         rl::endDrawing();
     }
 }

@@ -15,10 +15,7 @@ struct MainMenu (Scene) {
 
 fn void? MainMenu.init(&self, Editor* editor, any initPayload) @dynamic {
     self.editor = editor;
-
     self.playButton.init(editor, "Play!");
-    updatePlayButtonSizeAndPosition(self);
-
     self.dialogJob = null;
     self.playButton.registerCallback(self, fn void (mainMenu) {
         MainMenu* parent = anycast(mainMenu, MainMenu)!!;
@@ -64,9 +61,9 @@ fn void? MainMenu.handleDialogResult(&self) {
     }
 }
 
-fn void? MainMenu.render(&self) @dynamic {
+fn void? MainMenu.render(&self, UiContext* ui) @dynamic {
     rl::clearBackground(rl::GRAY);
-    self.playButton.render();
+    self.playButton.render(ui);
 }
 
 fn void? MainMenu.deinit(&self) @dynamic {
@@ -75,12 +72,12 @@ fn void? MainMenu.deinit(&self) @dynamic {
 
 fn SceneType MainMenu.getType(&self) @dynamic => SceneType.MAIN_MENU;
 
-fn void MainMenu.onResize(&self) @dynamic {
-    updatePlayButtonSizeAndPosition(self);
+fn void MainMenu.onResize(&self, UiContext* ui) @dynamic {
+    updatePlayButtonSizeAndPosition(self, ui);
 }
 
-fn void updatePlayButtonSizeAndPosition(MainMenu* self) @private {
-    Vector2i* screenSize = &self.editor.windowSize;
+fn void updatePlayButtonSizeAndPosition(MainMenu* self, UiContext* ui) @private {
+    Vector2 screenSize = ui.size();
 
     float buttonWidth = (float)screenSize.x / 5;
     self.playButton.size = { buttonWidth, buttonWidth * 9 / 16 };

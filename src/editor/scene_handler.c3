@@ -8,6 +8,7 @@ import storyboard_editor::editor::scenes;
 struct SceneHandler {
     Editor* editor;
     Scene currentScene;
+    bool needsLayout;
     struct switchState {
         bool isSwitchRequested;
         SceneType requestedScene;
@@ -42,14 +43,15 @@ fn void? SceneHandler.update(&self) {
     self.currentScene.update()!;
 }
 
-fn void? SceneHandler.onResize(&self) {
-    if (self.currentScene == null || !&self.currentScene.onResize) return;
-    self.currentScene.onResize();
+fn void SceneHandler.layout(&self, UiContext* ui) {
+    if (!self.needsLayout || self.currentScene == null) return;
+    self.needsLayout = false;
+    if (&self.currentScene.onResize) self.currentScene.onResize(ui);
 }
 
-fn void? SceneHandler.render(&self) {
+fn void? SceneHandler.render(&self, UiContext* ui) {
     if (self.currentScene == null) return;
-    self.currentScene.render()!;
+    self.currentScene.render(ui)!;
 }
 
 fn void SceneHandler.requestSceneSwitch(&self, SceneType sceneType, any initPayload) {
@@ -62,12 +64,15 @@ fn void? switchScene(SceneHandler* self) @private {
     if (self.currentScene != null) {
         self.currentScene.deinit()!;
         mem::free(self.currentScene);
+        self.currentScene = null;
     }
 
     Scene scene = newScene(self.switchState.requestedScene);
+    defer catch mem::free(scene);
     scene.init(self.editor, self.switchState.initPayload)!;
     self.currentScene = scene;
     self.switchState.isSwitchRequested = false;
+    self.needsLayout = true;
 }
 
 macro Scene newScene(SceneType type) @private {

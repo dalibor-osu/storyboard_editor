@@ -1,6 +1,7 @@
 module storyboard_editor::editor::scenes;
 
 import rl;
+import std::math;
 import std::io::path;
 import std::collections::map;
 import storyboard_editor::osu::storyboard;
@@ -8,6 +9,7 @@ import storyboard_editor::util;
 import storyboard_editor::parser;
 import storyboard_editor::editor::audio_handler;
 import storyboard_editor::osu::mapset;
+import storyboard_editor::editor::components;
 
 struct PlayerInitPayload {
     Path mapsetPath;
@@ -25,6 +27,7 @@ struct Player (Scene) {
     rl::RenderTexture2D viewport;
     rl::Rectangle view;
     Mapset mapset;
+    TimeRuler ruler;
 }
 
 fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
@@ -45,23 +48,25 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
         return LOAD_ERROR~;
     }
 
-    Path? osbPath = self.mapset.getOsbPath();
-    if (catch osbPath) return LOAD_ERROR~;
-    self.osbPath = osbPath;
-    defer catch osbPath.free(mem);
+    defer catch self.mapset.deinit();
 
-    self.loadStoryboard(self.osbPath)!;
+    if (!self.mapset.osbPath.has_value) return LOAD_ERROR~;
+
+    self.loadStoryboard()!;
     self.editor.audio.loadAndPlayMusic(self.mapset.audioPath);
-    self.onResize();
+    self.ruler.init(self);
 }
 
 fn void? Player.update(&self) @dynamic {
     self.editor.audio.updateMusic();
+    self.ruler.update();
     handleInput(self)!;
 }
 
-fn void Player.onResize(&self) @dynamic {
-    self.view = fitViewport(self.editor.windowSize.x, self.editor.windowSize.y);
+fn void Player.onResize(&self, UiContext* ui) @dynamic {
+    // Ignores UI on purpose
+    Vector2i size = self.editor.windowSize;
+    self.view = fitViewport(size.x, size.y);
 
     if (self.viewport.texture.width != (int)self.view.width || self.viewport.texture.height != (int)self.view.height) {
         if (self.viewport.id != 0) rl::unloadRenderTexture(self.viewport);
@@ -69,7 +74,7 @@ fn void Player.onResize(&self) @dynamic {
     }
 }
 
-fn void? Player.render(&self) @dynamic {
+fn void? Player.render(&self, UiContext* ui) @dynamic {
     float musicTime = self.editor.audio.getMusicTime();
     rl::Vector2 offset = { self.view.x, self.view.y };
     rl::beginTextureMode(self.viewport);
@@ -87,11 +92,21 @@ fn void? Player.render(&self) @dynamic {
     }
     rl::endTextureMode();
 
+
     rl::beginBlendMode(rl::BLEND_ALPHA_PREMULTIPLY);
     {
         rl::drawTextureRec(self.viewport.texture, { 0, 0, self.view.width, -self.view.height }, offset, rl::WHITE);
     }
     rl::endBlendMode();
+
+
+    // I want to draw on the storyboard only => ignoring ui size and using the view size instead
+    float rulerHeight = self.view.height / 25;
+    Rectangle rulerRec = { self.view.x, self.view.y + self.view.height - rulerHeight, self.view.width, rulerHeight };
+    ui.@area(rulerRec) {
+        self.ruler.render(ui);
+    };
+
     rl::drawFps(10, 10);
 }
 
@@ -102,7 +117,7 @@ fn void? Player.deinit(&self) @dynamic {
     self.osbPath.free(mem);
 
     if (self.currentStoryboard != null) {
-        self.currentStoryboard.free();
+        self.currentStoryboard.deinit();
         mem::free(self.currentStoryboard);
     }
 
@@ -116,17 +131,29 @@ fn SceneType Player.getType(&self) @dynamic => SceneType.PLAYER;
 
 excuse LOAD_ERROR;
 
-fn void? Player.loadStoryboard(&self, Path path) {
+fn void? Player.loadStoryboard(&self) {
     if (self.currentStoryboard != null) {
         self.unloadStoryboard();
     }
 
-    Storyboard* storyboard = parser::parse(path)!;
-    self.currentStoryboard = storyboard;
+    Path diffPath = self.mapset.difficulties.value_iter().get(0);
+    Storyboard* diffStoryboard = parser::parseStoryboard(diffPath)!;
+    defer {
+        diffStoryboard.deinit();
+        mem::free(diffStoryboard);
+    }
+
+    Storyboard* osbStoryboard = parser::parseStoryboard(self.mapset.osbPath.value)!;
+    defer {
+        osbStoryboard.deinit();
+        mem::free(osbStoryboard);
+    }
+
+    self.currentStoryboard = diffStoryboard.appendCopy(mem, osbStoryboard)!;
 
     defer catch {
-        storyboard.free();
-        mem::free(storyboard);
+        self.currentStoryboard.deinit();
+        mem::free(self.currentStoryboard);
         self.currentStoryboard = null;
     }
 
@@ -137,7 +164,7 @@ fn void Player.unloadStoryboard(&self) {
     if (self.currentStoryboard == null) return;
 
     self.unloadTextures();
-    self.currentStoryboard.free();
+    self.currentStoryboard.deinit();
     mem::free(self.currentStoryboard);
     self.currentStoryboard = null;
 }
@@ -148,7 +175,7 @@ fn void? Player.loadTextures(&self) {
         foreach (obj : self.currentStoryboard.objects) {
             if (obj.type == OsbObjectType.SPRITE) {
                 if (self.textureMap.has_key(obj.info.pathHash)) continue;
-                Path? imagePath = storyboard.path.parent().append(tmem, obj.info.filePath);
+                Path? imagePath = self.mapsetPath.append(tmem, obj.info.filePath);
                 if (catch excuse = imagePath) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
@@ -162,7 +189,7 @@ fn void? Player.loadTextures(&self) {
                 String framePath = obj.getFramePath(tmem, i);
                 if (self.textureMap.has_key(util::textureKey(framePath))) continue;
 
-                Path? imagePath = storyboard.path.parent().append(tmem, framePath);
+                Path? imagePath = self.mapsetPath.append(tmem, framePath);
                 if (catch excuse = imagePath) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
@@ -183,15 +210,32 @@ fn void Player.unloadTextures(&self) {
     self.textureMap.clear();
 }
 
+const double SCROLL_CHAIN_SECONDS = 0.5;
+
 fn void? handleInput(Player* self) @private {
+    static float scrollTarget;
+    static double lastScrollTime = -1;
+
     AudioHandler* audioHandler = &self.editor.audio;
     float time = audioHandler.getMusicTime();
     float wheelMove = rl::getMouseWheelMove();
     float totalMusicTime = audioHandler.music.getTimeLength();
 
+    float bpm = 170; // TODO: for dj_mag testing only
+    float offset = 1.391;
+    float beatLengthSeconds = 60 / bpm;
+
     if (wheelMove != 0) {
-        time += wheelMove > 0 ? 0.5 : -0.5;
+        int divisor = rl::isKeyDown(rl::KEY_LEFT_SHIFT) ? 1 : 4;
+        double now = rl::getTime();
+        if (now - lastScrollTime < SCROLL_CHAIN_SECONDS) time = scrollTarget;
+        time = wheelMove > 0
+            ? getPreviousBeat(time, offset, beatLengthSeconds, divisor)
+            : getNextBeat(time, offset, beatLengthSeconds, divisor);
+        time = math::clamp(time, 0.0f, totalMusicTime);
         audioHandler.seekMusic(time);
+        scrollTarget = time;
+        lastScrollTime = now;
     }
 
     if (rl::isKeyPressed(rl::KEY_SPACE)) {
@@ -201,11 +245,13 @@ fn void? handleInput(Player* self) @private {
     if (rl::isKeyPressed(rl::KEY_LEFT)) {
         time -= rl::isKeyDown(rl::KEY_LEFT_SHIFT) ? 10 : 1;
         audioHandler.seekMusic(time);
+        lastScrollTime = -1;
     }
 
     if (rl::isKeyPressed(rl::KEY_RIGHT)) {
         time += rl::isKeyDown(rl::KEY_LEFT_SHIFT) ? 10 : 1;
         audioHandler.seekMusic(time);
+        lastScrollTime = -1;
     }
 
     if (rl::isKeyPressed(rl::KEY_ESCAPE)) {
@@ -242,4 +288,19 @@ fn rl::Texture2D loadFilteredTexture(ZString path) @private {
     texture.setFilter(rl::TEXTURE_FILTER_TRILINEAR);
     texture.setWrap(rl::TEXTURE_WRAP_CLAMP);
     return texture;
+}
+
+// TODO: move to beatmap
+const float QUARTER_BEAT_EPSILON = 0.01;
+
+fn float getNextBeat(float time, float offset, float beatLength, int divisor = 1) {
+    float subBeatLength = beatLength / divisor;
+    float index = math::floor((time - offset) / subBeatLength + QUARTER_BEAT_EPSILON) + 1;
+    return offset + index * subBeatLength;
+}
+
+fn float getPreviousBeat(float time, float offset, float beatLength, int divisor = 1) {
+    float subBeatLength = beatLength / divisor;
+    float index = math::ceil((time - offset) / subBeatLength - QUARTER_BEAT_EPSILON) - 1;
+    return offset + index * subBeatLength;
 }

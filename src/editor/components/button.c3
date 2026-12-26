@@ -55,8 +55,7 @@ fn void Button.update(&self) {
     }
 }
 
-fn void Button.render(&self) {
+fn void Button.render(&self, UiContext* ui) {
     rl::Rectangle rect = { .x = self.position[0], .y = self.position[1], .width = self.size[0], .height = self.size[1] };
-
     if (raygui::button(rect, self.text)) self.wasPressedLastFrame = true;
 }

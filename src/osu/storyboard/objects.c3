@@ -32,6 +32,24 @@ struct OsbObject {
     OsbAnimation animationInfo;
 }
 
+fn void OsbObject.init(&self) {
+    self.commands.init(mem);
+}
+
+fn void OsbObject.deinit(&self) {
+    self.commands.free();
+    self.info.filePath.free(mem);
+}
+
+fn OsbObject*? OsbObject.copy(&self, Allocator allocator) {
+    OsbObject* copy = allocator.acquire(OsbObject::size, AllocInitType.ZERO)!;
+    *copy = *self;
+    copy.commands.init(allocator);
+    copy.commands.add_all(&self.commands);
+    copy.info.filePath = self.info.filePath.copy(allocator);
+    return copy;
+}
+
 <*
  @param [in] view
  @param [in] textureMap

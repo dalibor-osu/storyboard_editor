@@ -10,10 +10,9 @@ import storyboard_editor::util::iterator;
 
 faultdef PARSER_ERROR;
 
-fn Storyboard*? parse(Path filePath) {
+fn Storyboard*? parseStoryboard(Path filePath) {
     Storyboard* storyboard = mem::new(Storyboard);
-    storyboard.objects.init(mem);
-    storyboard.path = filePath.copy(mem);
+    storyboard.init(filePath);
     @pool() {
         char[]? data = file::load_temp(filePath);
         if (catch excuse = data) {
@@ -25,43 +24,70 @@ fn Storyboard*? parse(Path filePath) {
         ArrayIterator{String} iterator;
         iterator.init(lines);
 
-        OsbObject* currentObject = null;
+        bool eventsFound = false;
         while (iterator.hasNext()) {
             String line = iterator.next()!;
-            int i = iterator.cursor;
-            defer catch {
-                io::printn(line);
-            }
+            if (!line.trim().starts_with("[Events]")) continue;
+            eventsFound = true;
+            break;
+        }
 
-            if (line.len <= 0) {
-                continue;
-            }
+        iterator.next()!;
 
-            if (line[0] == '[' || line[0] == '/') {
-                continue;
-            }
-
-            if ((line[0] == '_' || line[0] == ' ') && currentObject == null) {
-                return PARSER_ERROR~;
-            }
-
-            if (line[0] != '_' && line[0] != ' ') {
-                if (currentObject != null) {
-                    if (currentObject.commands.len() > 0) {
-                        storyboard.objects.push(currentObject);
-                    } else {
-                        currentObject.commands.free();
-                        currentObject.info.filePath.free(mem);
-                        mem::free(currentObject);
-                    }
+        OsbObject* currentObject = null;
+        while EVENTS: (iterator.hasNext()) {
+            @pool() {
+                String line = iterator.next()!;
+                String lineTrimmed = line.trim();
+                int i = iterator.cursor;
+                defer catch {
+                    io::printfn("Failed on line %d:\n%s", iterator.cursor + 1, line);
                 }
-                currentObject = parseObject(line)!;
-                continue;
-            }
 
-            if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
-            List{Command} commands = parseCommand(line, &iterator)!;
-            currentObject.commands.add_all(&commands);
+                if (lineTrimmed.len <= 0) {
+                    continue;
+                }
+
+                if (lineTrimmed[0] == '/') {
+                    continue;
+                }
+
+                // Skip non-storyboard events if we're parsing .osu file
+                String[] invalidPrefixes = { "0", "1", "2", "background", "video", "break" };
+                String lineTrimmedLowered = lineTrimmed.to_lower_tcopy();
+                foreach (prefix : invalidPrefixes) {
+                    if (!lineTrimmedLowered.starts_with(prefix)) continue;
+                    if (!storyboard.isOsb) continue EVENTS;
+                    return PARSER_ERROR~;
+                }
+
+                if (line[0] == '[') {
+                    if (storyboard.isOsb) return PARSER_ERROR~;
+                    break;
+                }
+
+                if ((line[0] == '_' || line[0] == ' ') && currentObject == null) {
+                    return PARSER_ERROR~;
+                }
+
+                if (line[0] != '_' && line[0] != ' ') {
+                    if (currentObject != null) {
+                        if (currentObject.commands.len() > 0) {
+                            storyboard.objects.push(currentObject);
+                        } else {
+                            currentObject.commands.free();
+                            currentObject.info.filePath.free(mem);
+                            mem::free(currentObject);
+                        }
+                    }
+                    currentObject = parseObject(line)!;
+                    continue;
+                }
+
+                if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
+                List{Command} commands = parseCommand(line, &iterator)!;
+                currentObject.commands.add_all(&commands);
+            };
         }
 
         if (currentObject != null && currentObject.commands.len() > 0) {

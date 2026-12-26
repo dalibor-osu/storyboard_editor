@@ -2,6 +2,7 @@ module storyboard_editor::osu::mapset;
 
 import std::io::path;
 import std::collections::map;
+import std::collections::maybe;
 import storyboard_editor::util;
 import std::io::file;
 
@@ -10,7 +11,8 @@ excuse INVALID_MAPSET_DIR, OSU_ERROR, LOAD_ERROR;
 struct Mapset {
     Path root;
     Path audioPath;
-    HashMap{String, String} difficulties;
+    Maybe{Path} osbPath;
+    HashMap{String, Path} difficulties;
 }
 
 fn void? Mapset.init(&self, Path root) {
@@ -29,6 +31,10 @@ fn void? Mapset.init(&self, Path root) {
         if (catch diffName) continue;
         defer diffName.free(mem);
         self.difficulties.set(diffName, file);
+    }
+
+    if (try osbPath = resolveOsbPath(self.root)) {
+        self.osbPath.set(osbPath);
     }
 
     String? audioFileName = resolveAudioPathFromOsuFile(osuFiles.first());
@@ -50,10 +56,10 @@ fn void Mapset.deinit(&self) {
         value.free(mem);
     };
     self.difficulties.free();
-}
-
-fn Path? Mapset.getOsbPath(&self) {
-    return resolveOsbPath(self.root);
+    if (self.osbPath.has_value) {
+        self.osbPath.value.free(mem);
+        self.osbPath.reset();
+    }
 }
 
 fn Path? resolveFileWithExtensionPath(Path basePath, String extension) @private {

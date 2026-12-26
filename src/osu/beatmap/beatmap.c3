@@ -1,5 +1,6 @@
 module storyboard_editor::osu::beatmap;
 
+import std::math;
 import std::collections::list;
 import storyboard_editor::osu;
 import storyboard_editor::util;
@@ -76,9 +77,21 @@ struct EventsSection {
         int xOffset;
         int yOffset;
     }
-    List{BeatmapVideo*} videos;
-    List{BeatmapBreak*} breaks;
-    List{OsbObject*} storyboardObjects;
+    List{BeatmapVideo} videos;
+    List{BeatmapBreak} breaks;
+    List{OsbObject} storyboardObjects;
+}
+
+fn void EventsSection.init(&self) {
+    self.videos.init(mem);
+    self.breaks.init(mem);
+    self.storyboardObjects.init(mem);
+}
+
+fn void EventsSection.deinit(&self) {
+    self.videos.free();
+    self.breaks.free();
+    self.storyboardObjects.free();
 }
 
 struct TimingPoint {
@@ -103,3 +116,33 @@ struct Beatmap {
     List{Color} colors;
     // TODO: Hitobjects
 }
+
+fn void Beatmap.init(&self) {
+    self.timingPoints.init(mem);
+    self.colors.init(mem);
+}
+
+fn void Beatmap.deinit(&self) {
+    self.timingPoints.free();
+    self.colors.free();
+}
+
+fn float Beatmap.getBeatLengthAt(&self, float time) {
+    @pool() {
+        TimingPoint[] uninheritedPoints = array::@filter(tmem, self.timingPoints.array_view(), fn (e, u) => e.uninherited);
+
+        // First check because this is mostly likely to happen (micro-optimization is my passion)
+        if (uninheritedPoints.len == 1) return uninheritedPoints[0].beatLength;
+
+        if (uninheritedPoints.len == 0) return 0;
+        if (time <= uninheritedPoints[0].time) return uninheritedPoints[0].beatLength;
+        foreach_r (point : uninheritedPoints) {
+            if (point.time < time) return point.beatLength;
+        }
+        unreachable("oopsie woopsie bug in Beatmap.getBeatLengthAt!");
+    };
+}
+
+macro float Beatmap.getBpmAt(&self, float time) => beatLengthToBpm(self.getBeatLengthAt(time));
+
+macro float beatLengthToBpm(float beatLength) => math::round_to_decimals(1 / beatLength * 1000 * 60, 2);
