@@ -177,7 +177,7 @@ fn void EventsSection.init(&self) @dynamic {
 }
 
 fn void EventsSection.deinit(&self) @dynamic {
-    foreach(video : self.videos) video.fileName.free(mem);
+    foreach (video : self.videos) video.fileName.free(mem);
     self.videos.free();
     self.breaks.free();
     self.background.fileName.free(mem);
