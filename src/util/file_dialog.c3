@@ -7,6 +7,7 @@ enum DialogType {
     DIR
 }
 
+// Should not log using logger module because it is expected to not run on the main thread
 fn String? pickPath(DialogType type, void* window) {
     nfd::init()!;
     defer nfd::quit();

@@ -4,6 +4,7 @@ import rl;
 import std::io;
 import std::collections::map;
 import storyboard_editor::async;
+import storyboard_editor::util::logger;
 import storyboard_editor::editor::scenes;
 
 struct SceneHandler {
@@ -30,20 +31,17 @@ fn void SceneHandler.deinit(&self) {
     self.jobs.cancel();
     if (self.currentScene == null) return;
     if (catch excuse = self.currentScene.deinit()) {
-        io::printfn("Failed to deinit scene %s | %s", self.currentScene.getType(), excuse.description);
+        logger::error("Failed to deinit scene %s | %s", self.currentScene.getType(), excuse.description);
     }
     mem::free(self.currentScene);
 }
 
 fn void? SceneHandler.update(&self) {
     if (self.switchState.isSwitchRequested && self.jobs.isDone()) {
-        if (catch excuse = switchScene(self)) {
-            io::printfn("Failed to switch scene | %s", excuse.description);
-            return excuse~;
-        }
+        switchScene(self)!;
     }
-    if (self.currentScene == null) return;
 
+    if (self.currentScene == null) return;
     self.currentScene.update()!;
 }
 
@@ -118,8 +116,6 @@ fn void LoadSceneJob.complete(&self, fault error) @dynamic {
     if (self.isInitialized) (void)self.scene.deinit();
     mem::free(self.scene);
     if (error == async::JOB_CANCELLED) return;
-
-    io::printfn("Failed to load scene | %s", error.description);
     self.handler.requestSceneSwitch(MAIN_MENU, null);
 }
 

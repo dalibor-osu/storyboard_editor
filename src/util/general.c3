@@ -3,8 +3,11 @@ module storyboard_editor::util;
 import rl;
 import storyboard_editor;
 import storyboard_editor::editor;
+import storyboard_editor::util::logger;
 import std::hash::a5hash;
 import std::io::path;
+
+excuse NOT_A_DIR;
 
 const int STORYBOARD_VIEWPORT_WIDTH = 640;
 const int STORYBOARD_VIEWPORT_HEIGHT = 480;
@@ -54,10 +57,14 @@ fn ulong textureKey(String path) => a5hash::hash(path);
 macro Vector2i getScreenSize() => { .x = rl::getScreenWidth(), .y = rl::getScreenHeight() };
 
 fn PathList? listFilesInDir(Path basePath, String mask = "") {
-    if (!path::is_dir(basePath)) NOT_FOUND;
+    if (!path::is_dir(basePath)) {
+        logger::error("Provided path is not a dir: %s", basePath);
+        return NOT_A_DIR~;
+    }
+
     PathList? matchingFiles = path::ls(mem, basePath, mask: mask, relative: false);
     if (catch excuse = matchingFiles) {
-        io::printfn("Failed to list dir: %s", basePath);
+        logger::error("Failed to list dir: %s", basePath);
         return excuse~;
     }
 

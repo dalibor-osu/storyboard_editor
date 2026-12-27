@@ -1,5 +1,6 @@
 module storyboard_editor::async;
 
+import storyboard_editor::util::logger;
 import std::math;
 import std::atomic::types;
 import std::thread;
@@ -27,9 +28,21 @@ struct JobSystem {
 
 fn void? JobSystem.init(&self) {
     int threads = math::clamp(cpu::native_cpu() - 1, 2, 8);
-    self.finished = channel::create_unbounded{JobEntry*}(mem)!;
-    self.pool.init(mem, threads)!;
-    self.pool.prewarm(threads)!;
+    UnboundedChannel{JobEntry*}*? channel = channel::create_unbounded{JobEntry*}(mem);
+    if (catch excuse = channel) {
+        logger::error("Failed to create unbounded channel | %s", excuse);
+        return excuse~;
+    }
+    self.finished = channel;
+    if (catch excuse = self.pool.init(mem, threads)) {
+        logger::error("Failed to initialize ThreadPool | %s", excuse);
+        return excuse~;
+    }
+
+    if (catch excuse = self.pool.prewarm(threads)) {
+        logger::error("Failed to prewarm ThreadPool | %s", excuse);
+        return excuse~;
+    }
 }
 
 fn void JobSystem.deinit(&self) {

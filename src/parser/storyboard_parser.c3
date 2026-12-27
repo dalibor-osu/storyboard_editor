@@ -14,15 +14,9 @@ fn Storyboard*? parseStoryboard(Path filePath) {
     Storyboard* storyboard = mem::new(Storyboard);
     storyboard.init(filePath);
     @pool() {
-        char[]? data = file::load_temp(filePath);
-        if (catch excuse = data) {
-            io::printfn("Failed to load file at path %s | %s", filePath, excuse.description);
-            return excuse~;
-        }
-
-        String[] lines = ((String)data).tsplit("\n");
-        ArrayIterator{String} iterator;
-        iterator.init(lines);
+        FileLineIterator iterator;
+        if (catch excuse = iterator.init(filePath)) return excuse~;
+        defer iterator.deinit();
 
         bool eventsFound = false;
         while (iterator.hasNext()) {
@@ -39,9 +33,8 @@ fn Storyboard*? parseStoryboard(Path filePath) {
             @pool() {
                 String line = iterator.next()!;
                 String lineTrimmed = line.trim();
-                int i = iterator.cursor;
                 defer catch {
-                    io::printfn("Failed on line %d:\n%s", iterator.cursor + 1, line);
+                    io::printfn("Failed on line %d:\n%s", iterator.lines.cursor + 1, line);
                 }
 
                 if (lineTrimmed.len <= 0) {
@@ -58,15 +51,18 @@ fn Storyboard*? parseStoryboard(Path filePath) {
                 foreach (prefix : invalidPrefixes) {
                     if (!lineTrimmedLowered.starts_with(prefix)) continue;
                     if (!storyboard.isOsb) continue EVENTS;
+                    logger::error("Found invalid prefix %s in .osb file on line %d", prefix, iterator.lines.cursor + 1);
                     return PARSER_ERROR~;
                 }
 
                 if (line[0] == '[') {
-                    if (storyboard.isOsb) return PARSER_ERROR~;
-                    break;
+                    if (!storyboard.isOsb) break;
+                    logger::error("Found invalid section %s in .osb file on line %d", line, iterator.lines.cursor + 1);
+                    return PARSER_ERROR~;
                 }
 
                 if ((line[0] == '_' || line[0] == ' ') && currentObject == null) {
+                    logger::error("Found command without parent object on line %d", iterator.lines.cursor + 1);
                     return PARSER_ERROR~;
                 }
 
@@ -85,7 +81,7 @@ fn Storyboard*? parseStoryboard(Path filePath) {
                 }
 
                 if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
-                List{Command} commands = parseCommand(line, &iterator)!;
+                List{Command} commands = parseCommand(line, &iterator.lines)!;
                 currentObject.commands.add_all(&commands);
             };
         }
@@ -106,6 +102,9 @@ fn Storyboard*? parseStoryboard(Path filePath) {
 
 // 1 line may contain multiple commands written in shorthand or as a loop
 fn List{Command}? parseCommand(String line, ArrayIterator{String}* iterator) {
+    defer (catch excuse) {
+        logger::error("Failed to parse command at line %d: %s | %s", iterator.cursor + 1, line, excuse);
+    }
     List{Command} commands;
     commands.init(tmem);
 
@@ -407,13 +406,11 @@ fn OsbObject*? parseObject(String line) {
     OsbAnimation? animation = (OsbAnimation) { .frameCount = split[6].to_uint(), .frameDelay = split[7].to_float() } ?? PARSER_ERROR~;
 
     if (catch excuse = animation) {
-        io::printn("Failed to parse frameCount or frameDelay");
         return excuse~;
     }
 
     OsbAnimationLoopType? loopType = OsbAnimationLoopType::lookup_field(name, split[8].trim()) ?? PARSER_ERROR~;
     if (catch excuse = loopType) {
-        io::printn("Failed to parse loopType");
         return excuse~;
     }
 

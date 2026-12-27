@@ -6,11 +6,9 @@ import std::io::path;
 import storyboard_editor::osu::storyboard;
 import storyboard_editor::editor;
 
-
 fn int runApp(String[] args) {
     Editor editor;
     if (catch editor.init(mem)) {
-        io::printn("Failed to init editor");
         return 1;
     }
 

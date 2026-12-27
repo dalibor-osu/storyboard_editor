@@ -5,6 +5,7 @@ import nfd;
 import raygui;
 import std::io;
 import storyboard_editor::async;
+import storyboard_editor::util::logger;
 import storyboard_editor::editor::components;
 import storyboard_editor::util::file_dialog;
 
@@ -25,16 +26,18 @@ fn void PickMapsetJob.complete(&self, fault error) @dynamic {
         case { }:
             Path? mapsetPath = self.path.to_absolute_path(mem);
             if (catch excuse = mapsetPath) {
-                io::printfn("Invalid mapset path: %s", excuse.description);
+                if (excuse == nfd::CANCELLED) return;
+
+                logger::warning("Invalid mapset path: %s", excuse.description);
                 return;
             }
             PlayerInitPayload* payload = mem::new(PlayerInitPayload, { .mapsetPath = mapsetPath });
             self.editor.scene.requestSceneSwitch(PLAYER, payload);
         case nfd::CANCELLED:
         case async::JOB_CANCELLED:
-            io::printn("Cancelled");
+            logger::info("Cancelled");
         default:
-            io::printfn("Dialog failed: %s", error.description);
+            logger::error("Dialog failed: %s", error.description);
     }
 }
 

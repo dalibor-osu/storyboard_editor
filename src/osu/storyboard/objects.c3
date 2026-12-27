@@ -7,6 +7,7 @@ import std::math;
 import storyboard_editor;
 import storyboard_editor::util;
 import storyboard_editor::editor;
+import storyboard_editor::util::logger;
 import rl;
 
 struct OsbObjectInfo {
@@ -42,7 +43,12 @@ fn void OsbObject.deinit(&self) {
 }
 
 fn OsbObject*? OsbObject.copy(&self, Allocator allocator) {
-    OsbObject* copy = allocator.acquire(OsbObject::size, AllocInitType.ZERO)!;
+    OsbObject*? copy = allocator.acquire(OsbObject::size, AllocInitType.ZERO);
+    if (catch excuse = copy) {
+        logger::error("Failed to allocate OsbObject copy | %s", excuse);
+        return excuse~;
+    }
+
     *copy = *self;
     copy.commands.init(allocator);
     copy.commands.add_all(&self.commands);
@@ -66,8 +72,15 @@ fn void? OsbObject.render(&self, rl::Rectangle* view, TextureMap* textureMap, lo
 
     ulong textureHash = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
     rl::Texture2D? texture = textureMap.get(textureHash);
-    if (catch texture) return;
-    if (texture.id == 0) return;
+    if (catch texture) {
+        logger::warning("Couldn't render object because texture is not loaded: %s", self.info.filePath);
+        return;
+    }
+
+    if (texture.id == 0) {
+        logger::debug("Skipping object render because texture is requested but not yet loaded: %s", self.info.filePath);
+        return;
+    }
 
     PositionLocal localPos = self.getPositionAt(time);
     ScaleVec scale = self.getScaleAt(time);

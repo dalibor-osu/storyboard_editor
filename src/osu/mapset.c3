@@ -1,5 +1,6 @@
 module storyboard_editor::osu::mapset;
 
+import storyboard_editor::util::logger;
 import std::io::path;
 import std::collections::map;
 import std::collections::maybe;
@@ -17,6 +18,7 @@ struct Mapset {
 
 fn void? Mapset.init(&self, Path root) {
     if (!validateMapsetDir(root)) {
+        logger::error("Provided mapset dir is invalid: %s", root);
         return INVALID_MAPSET_DIR~;
     }
 
@@ -28,7 +30,11 @@ fn void? Mapset.init(&self, Path root) {
 
     foreach (file : osuFiles) {
         String? diffName = resolveStringValueFromOsuFile(file, "Version");
-        if (catch diffName) continue;
+        if (catch diffName) {
+            logger::warning("Failed to resolve diffname from osu file. Skipping: %s", file);
+            continue;
+        }
+
         defer diffName.free(mem);
         self.difficulties.set(diffName, file);
     }
@@ -39,13 +45,16 @@ fn void? Mapset.init(&self, Path root) {
 
     String? audioFileName = resolveAudioPathFromOsuFile(osuFiles.first());
     if (catch excuse = audioFileName) {
-        io::printfn("Failed to resolve audio file name | %s", excuse.description);
+        logger::error("Failed to resolve audio file name | %s", excuse.description);
         return LOAD_ERROR~;
     }
     defer audioFileName.free(mem);
 
     Path? audioPath = self.root.append(mem, audioFileName);
-    if (catch audioPath) return LOAD_ERROR~;
+    if (catch excuse = audioPath) {
+        logger::error("Failed to resolve audio path (append) | %s", excuse);
+        return excuse~;
+    }
     self.audioPath = audioPath;
 }
 
@@ -68,12 +77,11 @@ fn Path? resolveFileWithExtensionPath(Path basePath, String extension) @private 
         if (!path::is_dir(basePath)) basePath = basePath.parent().to_path(tmem)!;
         PathList? matchingFiles = path::ls(tmem, basePath, mask: string::format(tmem, "*%s", extension), relative: false);
         if (catch excuse = matchingFiles) {
-            io::printfn("Failed to list dir: %s", basePath);
+            logger::error("Failed to list dir: %s", basePath);
             return excuse~;
         }
 
         if (matchingFiles.size < 1) {
-            io::printfn("%s not found at dir: %s", extension, basePath);
             return NOT_FOUND~;
         }
 
@@ -103,7 +111,7 @@ fn float? resloveFloatIntFromOsuFile(Path osuPath, String key) @private => resol
 fn String? resolveStringValueFromOsuFile(Path osuPath, String key) @private {
     File? f = file::open(osuPath, "rb");
     if (catch excuse = f) {
-        io::printfn("Failed to open file: %s", osuPath);
+        logger::error("Failed to open file: %s", osuPath);
         return excuse~;
     }
 
@@ -114,7 +122,7 @@ fn String? resolveStringValueFromOsuFile(Path osuPath, String key) @private {
             if (!line.trim().starts_with(finalKey)) continue;
             String[] split = line.split(tmem, ":", 2);
             if (split.len < 2) {
-                io::printfn("Failed to value of key: \'%s\' from .osu file.", key);
+                logger::error("Failed to value of key: \'%s\' from .osu file.", key);
                 return OSU_ERROR~;
             }
 
@@ -122,6 +130,6 @@ fn String? resolveStringValueFromOsuFile(Path osuPath, String key) @private {
         }
     };
 
-    io::printfn("Failed to find key: \'%s\' in .osu file.", key);
+    logger::error("Failed to find key: \'%s\' in .osu file.", key);
     return OSU_ERROR~;
 }

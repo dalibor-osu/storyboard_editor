@@ -54,13 +54,16 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
     }
 
     if (catch self.mapset.init(self.mapsetPath)) {
-        io::printfn("Provided path doesn't seem to be an osu mapset path: %s", self.mapsetPath);
+        logger::error("Provided path doesn't seem to be an osu mapset path: %s", self.mapsetPath);
         return LOAD_ERROR~;
     }
 
     defer catch self.mapset.deinit();
 
-    if (!self.mapset.osbPath.has_value) return LOAD_ERROR~;
+    if (!self.mapset.osbPath.has_value) {
+        logger::error("No .osb found at mapset path: %s", self.mapsetPath);
+        return LOAD_ERROR~;
+    }
 
     self.loadStoryboard()!;
     self.musicData = audio_handler::decodeToWav(self.mapset.audioPath.zstr_tcopy());
@@ -99,7 +102,7 @@ fn void? Player.render(&self, UiContext* ui) @dynamic {
         long osbTime = (long)(musicTime * 1000);
         foreach (obj : self.currentStoryboard.objects) {
             if (catch excuse = obj.render(&self.view, &self.textureMap, osbTime)) {
-                io::printfn("Failed to render object: %s", excuse.description);
+                logger::error("Failed to render object: %s", excuse.description);
                 rl::endTextureMode();
                 return excuse~;
             }
@@ -197,7 +200,7 @@ fn void? Player.loadTextures(&self) {
 
                 Path? imagePath = self.mapsetPath.append(tmem, obj.info.filePath);
                 if (catch excuse = imagePath) {
-                    io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
+                    logger::error("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
 
@@ -219,7 +222,7 @@ fn void? Player.loadTextures(&self) {
 
                 Path? imagePath = self.mapsetPath.append(tmem, framePath);
                 if (catch excuse = imagePath) {
-                    io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
+                    logger::error("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
 
@@ -343,7 +346,7 @@ fn void ImageLoadJob.complete(&self, fault error) @dynamic {
 
     if (error == async::JOB_CANCELLED) return;
     if (error) {
-        io::printfn("Failed to load image from path: %s | %s", self.path, error);
+        logger::error("Failed to load image from path: %s | %s", self.path, error);
         return;
     }
 

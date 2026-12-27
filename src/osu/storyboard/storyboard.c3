@@ -1,5 +1,6 @@
 module storyboard_editor::osu::storyboard;
 
+import storyboard_editor::util::logger;
 import std::collections::list;
 import std::io::path;
 import std::sort;
@@ -31,7 +32,12 @@ fn void Storyboard.deinit(&self) {
 }
 
 fn Storyboard*? Storyboard.appendCopy(&self, Allocator allocator, Storyboard* other) {
-    Storyboard* new = allocator.acquire(Storyboard::size, AllocInitType.ZERO)!;
+    Storyboard*? new = allocator.acquire(Storyboard::size, AllocInitType.ZERO);
+    if (catch excuse = new) {
+        logger::error("Failed to allocate Storyboard copy | %s", excuse);
+        return excuse~;
+    }
+
     new.objects.init(mem);
     foreach (object : self.objects) {
         new.objects.push(object.copy(mem)!);
