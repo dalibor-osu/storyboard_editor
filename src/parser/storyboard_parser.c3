@@ -8,94 +8,93 @@ import storyboard_editor::util;
 import storyboard_editor::osu::storyboard;
 import storyboard_editor::util::iterator;
 
-faultdef PARSER_ERROR;
-
 fn Storyboard*? parseStoryboard(Path filePath) {
     Storyboard* storyboard = mem::new(Storyboard);
+    defer catch mem::free(storyboard);
     storyboard.init(filePath);
-    @pool() {
-        FileLineIterator iterator;
-        if (catch excuse = iterator.init(filePath)) return excuse~;
-        defer iterator.deinit();
+    defer catch storyboard.deinit();
 
-        bool eventsFound = false;
-        while (iterator.hasNext()) {
+    FileLineIterator iterator;
+    if (catch excuse = iterator.init(filePath)) return excuse~;
+    defer iterator.deinit();
+
+    bool eventsFound = false;
+    while (iterator.hasNext()) {
+        String line = iterator.next()!;
+        if (!line.trim().starts_with("[Events]")) continue;
+        eventsFound = true;
+        break;
+    }
+
+    iterator.next()!;
+
+    OsbObject* currentObject = null;
+    while EVENTS: (iterator.hasNext()) {
+        @pool() {
             String line = iterator.next()!;
-            if (!line.trim().starts_with("[Events]")) continue;
-            eventsFound = true;
-            break;
-        }
+            String lineTrimmed = line.trim();
+            defer catch {
+                io::printfn("Failed on line %d:\n%s", iterator.lines.cursor + 1, line);
+            }
 
-        iterator.next()!;
+            if (lineTrimmed.len <= 0) {
+                continue;
+            }
 
-        OsbObject* currentObject = null;
-        while EVENTS: (iterator.hasNext()) {
-            @pool() {
-                String line = iterator.next()!;
-                String lineTrimmed = line.trim();
-                defer catch {
-                    io::printfn("Failed on line %d:\n%s", iterator.lines.cursor + 1, line);
-                }
+            if (lineTrimmed[0] == '/') {
+                continue;
+            }
 
-                if (lineTrimmed.len <= 0) {
-                    continue;
-                }
+            // Skip non-storyboard events if we're parsing .osu file
+            String[] invalidPrefixes = { "0", "1", "2", "background", "video", "break" };
+            String lineTrimmedLowered = lineTrimmed.to_lower_tcopy();
+            foreach (prefix : invalidPrefixes) {
+                if (!lineTrimmedLowered.starts_with(prefix)) continue;
+                if (!storyboard.isOsb) continue EVENTS;
+                logger::error("Found invalid prefix %s in .osb file on line %d", prefix, iterator.lines.cursor + 1);
+                return PARSER_ERROR~;
+            }
 
-                if (lineTrimmed[0] == '/') {
-                    continue;
-                }
+            if (line[0] == '[') {
+                if (!storyboard.isOsb) break;
+                logger::error("Found invalid section %s in .osb file on line %d", line, iterator.lines.cursor + 1);
+                return PARSER_ERROR~;
+            }
 
-                // Skip non-storyboard events if we're parsing .osu file
-                String[] invalidPrefixes = { "0", "1", "2", "background", "video", "break" };
-                String lineTrimmedLowered = lineTrimmed.to_lower_tcopy();
-                foreach (prefix : invalidPrefixes) {
-                    if (!lineTrimmedLowered.starts_with(prefix)) continue;
-                    if (!storyboard.isOsb) continue EVENTS;
-                    logger::error("Found invalid prefix %s in .osb file on line %d", prefix, iterator.lines.cursor + 1);
-                    return PARSER_ERROR~;
-                }
+            if ((line[0] == '_' || line[0] == ' ') && currentObject == null) {
+                logger::error("Found command without parent object on line %d", iterator.lines.cursor + 1);
+                return PARSER_ERROR~;
+            }
 
-                if (line[0] == '[') {
-                    if (!storyboard.isOsb) break;
-                    logger::error("Found invalid section %s in .osb file on line %d", line, iterator.lines.cursor + 1);
-                    return PARSER_ERROR~;
-                }
-
-                if ((line[0] == '_' || line[0] == ' ') && currentObject == null) {
-                    logger::error("Found command without parent object on line %d", iterator.lines.cursor + 1);
-                    return PARSER_ERROR~;
-                }
-
-                if (line[0] != '_' && line[0] != ' ') {
-                    if (currentObject != null) {
-                        if (currentObject.commands.len() > 0) {
-                            storyboard.objects.push(currentObject);
-                        } else {
-                            currentObject.commands.free();
-                            currentObject.info.filePath.free(mem);
-                            mem::free(currentObject);
-                        }
+            if (line[0] != '_' && line[0] != ' ') {
+                if (currentObject != null) {
+                    if (currentObject.commands.len() > 0) {
+                        storyboard.objects.push(currentObject);
+                    } else {
+                        currentObject.commands.free();
+                        currentObject.info.filePath.free(mem);
+                        mem::free(currentObject);
                     }
-                    currentObject = parseObject(line)!;
-                    continue;
                 }
+                currentObject = parseObject(line)!;
+                continue;
+            }
 
-                if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
-                List{Command} commands = parseCommand(line, &iterator.lines)!;
-                currentObject.commands.add_all(&commands);
-            };
-        }
+            if (line[1] == ' ' || line[1] == '_') continue; // Skip loops for now
+            List{Command} commands = parseCommand(line, &iterator.lines)!;
+            currentObject.commands.add_all(&commands);
+        };
+    }
 
-        if (currentObject != null && currentObject.commands.len() > 0) {
-            storyboard.objects.push(currentObject);
-        }
+    if (currentObject != null && currentObject.commands.len() > 0) {
+        storyboard.objects.push(currentObject);
+    }
 
-        foreach (obj : storyboard.objects) {
-            obj.sortCommands();
-            obj.updateBounds();
-        }
-        storyboard.sortObjects();
-    };
+    foreach (obj : storyboard.objects) {
+        obj.sortCommands();
+        obj.updateBounds();
+    }
+    storyboard.sortObjects();
 
     return storyboard;
 }

@@ -28,12 +28,44 @@ struct GeneralSection {
     OverlayPosition overlayPosition;
 }
 
+fn void GeneralSection.setDefaults(&self) {
+    *self = {
+        .countdown = 1,
+        .audioLeadIn = 0,
+        .previewTime = -1,
+        .countdownOffset = 0,
+        .stackLeniency = 0.7f,
+        .specialStyle = false,
+        .useSkinSprites = false,
+        .epilepsyWarning = false,
+        .letterboxInBreaks = false,
+        .widescreenStoryboard = false,
+        .samplesMatchPlaybackRate = false,
+        .audioFileName = "",
+        .skinPreference = "",
+        .mode = GameMode.OSU,
+        .sampleSet = SampleSet.NORMAL,
+        .overlayPosition = OverlayPosition.NO_CHANGE
+    };
+}
+
+fn void GeneralSection.deinit(&self) {
+    self.audioFileName.free(mem);
+    self.skinPreference.free(mem);
+}
+
 struct EditorSection {
     int[] bookmarks;
     float distanceSpacing;
     int beatDivisor;
     int gridSize;
     float timelineZoom;
+}
+
+fn void EditorSection.setDefaults(&self) {
+    *self = {
+        
+    };
 }
 
 struct MetadataSection {
@@ -125,6 +157,8 @@ fn void Beatmap.init(&self) {
 fn void Beatmap.deinit(&self) {
     self.timingPoints.free();
     self.colors.free();
+
+    self.general.deinit();
 }
 
 fn float Beatmap.getBeatLengthAt(&self, float time) {

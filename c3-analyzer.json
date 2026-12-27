@@ -3,6 +3,8 @@
         "functions": "camelCase",
         "variables": "camelCase",
         "members": "camelCase",
-        "formatting": true
+        "formatting": true,
+        "importOrder": "module",
+        "unusedImports": true 
     }
 }

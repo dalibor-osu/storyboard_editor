@@ -12,10 +12,10 @@ enum LogLevel : (String shortcut) {
 
 LogLevel currentLogLevel = DEBUG;
 
-fn void debug(String m, args...) => log(DEBUG, m, args);
-fn void info(String m, args...) => log(INFO, m, args);
-fn void warning(String m, args...) => log(WARNING, m, args);
-fn void error(String m, args...) => log(ERROR, m, args);
+fn void debug(String m, args...) => log(DEBUG, m, ...args);
+fn void info(String m, args...) => log(INFO, m, ...args);
+fn void warning(String m, args...) => log(WARNING, m, ...args);
+fn void error(String m, args...) => log(ERROR, m, ...args);
 
 fn void log(LogLevel l, String f, p...) {
     if (l < currentLogLevel) return;
@@ -23,7 +23,7 @@ fn void log(LogLevel l, String f, p...) {
     @pool() {
         String time = now.format(tmem, DateTimeFormat.TIMEONLY);
         String ansi = getAnsiColor(l);
-        String message = string::format(tmem, f, p);
+        String message = string::format(tmem, f, ...p);
         io::printfn("%s[%s] %s - %s", ansi, time, l.shortcut, message);
     };
 }
