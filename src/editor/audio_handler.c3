@@ -76,27 +76,19 @@ fn void AudioHandler.seekMusic(&self, float time) {
     self.music.updateStream();
 }
 
-fn rl::Music AudioHandler.loadMusic(&self, Path path) {
+fn void AudioHandler.playMusicData(&self, char[] data) {
     self.unloadMusic();
-    @pool() {
-        self.musicData = decodeToWav(path.zstr_tcopy());
-        self.music = rl::loadMusicStreamFromMemory(".wav", (ZString)self.musicData.ptr, (int)self.musicData.len);
-    };
-
+    self.musicData = data;
+    self.music = rl::loadMusicStreamFromMemory(".wav", (ZString)data.ptr, (int)data.len);
     self.isMusicLoaded = true;
-    return self.music;
-}
-
-fn rl::Music AudioHandler.loadAndPlayMusic(&self, Path path) {
-    self.loadMusic(path);
     self.playMusic();
-    return self.music;
 }
 
 fn void AudioHandler.unloadMusic(&self) {
     if (!self.isMusicLoaded) return;
 
     self.music.stopStream();
+    self.music.unloadStream();
 
     mem::free(self.musicData.ptr);
 
@@ -117,7 +109,7 @@ fn float AudioHandler.getMusicTime(&self) {
 }
 
 // #thanksClaude
-fn char[] decodeToWav(ZString path) @private {
+fn char[] decodeToWav(ZString path) {
     rl::Wave wave = rl::loadWave(path);
     defer wave.unload();
 

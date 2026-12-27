@@ -1,11 +1,13 @@
 module storyboard_editor::editor::scenes;
 
 import rl;
+import raygui;
 import std::math;
 import std::io::path;
 import std::collections::map;
 import storyboard_editor::osu::storyboard;
 import storyboard_editor::util;
+import storyboard_editor::async;
 import storyboard_editor::parser;
 import storyboard_editor::editor::audio_handler;
 import storyboard_editor::osu::mapset;
@@ -21,13 +23,15 @@ struct Player (Scene) {
     Path osbPath;
     Path osuPath;
     Path audioPath;
-    bool areTexturesLoaded;
     TextureMap textureMap;
     Storyboard* currentStoryboard;
     rl::RenderTexture2D viewport;
     rl::Rectangle view;
     Mapset mapset;
     TimeRuler ruler;
+    char[] musicData;
+    JobGroup jobs;
+    LoadSpinner loadSpinner;
 }
 
 fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
@@ -39,9 +43,15 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
 
     self.editor = editor;
     self.mapsetPath = payload.mapsetPath.copy(mem);
-    self.areTexturesLoaded = false;
     self.textureMap.init(mem);
     self.currentStoryboard = null;
+    self.jobs.init(&editor.jobs);
+    self.loadSpinner.init({ 30, 30 }, 15, "Loading textures...");
+
+    defer catch {
+        self.textureMap.free();
+        self.mapsetPath.free(mem);
+    }
 
     if (catch self.mapset.init(self.mapsetPath)) {
         io::printfn("Provided path doesn't seem to be an osu mapset path: %s", self.mapsetPath);
@@ -53,8 +63,14 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
     if (!self.mapset.osbPath.has_value) return LOAD_ERROR~;
 
     self.loadStoryboard()!;
-    self.editor.audio.loadAndPlayMusic(self.mapset.audioPath);
+    self.musicData = audio_handler::decodeToWav(self.mapset.audioPath.zstr_tcopy());
     self.ruler.init(self);
+}
+
+fn void? Player.start(&self) @dynamic {
+    self.loadTextures()!;
+    self.editor.audio.playMusicData(self.musicData);
+    self.musicData = { };
 }
 
 fn void? Player.update(&self) @dynamic {
@@ -107,14 +123,18 @@ fn void? Player.render(&self, UiContext* ui) @dynamic {
         self.ruler.render(ui);
     };
 
-    rl::drawFps(10, 10);
+    if (!self.jobs.isDone()) {
+        self.loadSpinner.render();
+    }
 }
 
 fn void? Player.deinit(&self) @dynamic {
+    self.jobs.cancel();
     self.audioPath.free(mem);
     self.mapsetPath.free(mem);
     self.osuPath.free(mem);
     self.osbPath.free(mem);
+    self.loadSpinner.deinit();
 
     if (self.currentStoryboard != null) {
         self.currentStoryboard.deinit();
@@ -125,6 +145,7 @@ fn void? Player.deinit(&self) @dynamic {
     self.textureMap.free();
     rl::unloadRenderTexture(self.viewport);
     self.mapset.deinit();
+    mem::free(self.musicData.ptr);
 }
 
 fn SceneType Player.getType(&self) @dynamic => SceneType.PLAYER;
@@ -156,8 +177,6 @@ fn void? Player.loadStoryboard(&self) {
         mem::free(self.currentStoryboard);
         self.currentStoryboard = null;
     }
-
-    self.loadTextures()!;
 }
 
 fn void Player.unloadStoryboard(&self) {
@@ -170,36 +189,46 @@ fn void Player.unloadStoryboard(&self) {
 }
 
 fn void? Player.loadTextures(&self) {
-    Storyboard* storyboard = self.currentStoryboard;
     @pool() {
         foreach (obj : self.currentStoryboard.objects) {
             if (obj.type == OsbObjectType.SPRITE) {
                 if (self.textureMap.has_key(obj.info.pathHash)) continue;
+                self.textureMap.set(obj.info.pathHash, { });
+
                 Path? imagePath = self.mapsetPath.append(tmem, obj.info.filePath);
                 if (catch excuse = imagePath) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
-                rl::Texture2D texture = loadFilteredTexture(imagePath.zstr_tcopy());
-                self.textureMap.set(obj.info.pathHash, texture);
+
+                self.jobs.submit(
+                    mem::new(
+                        ImageLoadJob,
+                        (ImageLoadJob) { .path = imagePath.copy(mem), .pathHash = obj.info.pathHash, .map = &self.textureMap }
+                    )
+                );
                 continue;
             }
 
             for (uint i = 0; i < obj.animationInfo.frameCount; i++) {
                 String framePath = obj.getFramePath(tmem, i);
-                if (self.textureMap.has_key(util::textureKey(framePath))) continue;
+                ulong frameHash = util::textureKey(framePath);
+
+                if (self.textureMap.has_key(frameHash)) continue;
+                self.textureMap.set(frameHash, { });
 
                 Path? imagePath = self.mapsetPath.append(tmem, framePath);
                 if (catch excuse = imagePath) {
                     io::printfn("Failed to resolve image path: %s | %s", obj.info.filePath, excuse.description);
                     return excuse~;
                 }
-                rl::Texture2D texture = loadFilteredTexture(imagePath.zstr_tcopy());
-                self.textureMap.set(util::textureKey(framePath), texture);
+
+                self.jobs.submit(
+                    mem::new(ImageLoadJob, (ImageLoadJob) { .path = imagePath.copy(mem), .pathHash = frameHash, .map = &self.textureMap })
+                );
             }
         }
     };
-    self.areTexturesLoaded = true;
 }
 
 fn void Player.unloadTextures(&self) {
@@ -278,18 +307,6 @@ fn rl::Rectangle fitViewport(int sw, int sh) @private {
     return { (float)((sw - w) / 2), (float)((sh - h) / 2), (float)w, (float)h };
 }
 
-fn rl::Texture2D loadFilteredTexture(ZString path) @private {
-    rl::Image image = rl::loadImage(path);
-    defer rl::unloadImage(image);
-    image.alphaPremultiply();
-
-    rl::Texture2D texture = rl::loadTextureFromImage(image);
-    texture.genMipmaps();
-    texture.setFilter(rl::TEXTURE_FILTER_TRILINEAR);
-    texture.setWrap(rl::TEXTURE_WRAP_CLAMP);
-    return texture;
-}
-
 // TODO: move to beatmap
 const float QUARTER_BEAT_EPSILON = 0.01;
 
@@ -303,4 +320,36 @@ fn float getPreviousBeat(float time, float offset, float beatLength, int divisor
     float subBeatLength = beatLength / divisor;
     float index = math::ceil((time - offset) / subBeatLength - QUARTER_BEAT_EPSILON) - 1;
     return offset + index * subBeatLength;
+}
+
+struct ImageLoadJob (Job) {
+    Path path;
+    ulong pathHash;
+    TextureMap* map;
+    Image image;
+}
+
+fn void? ImageLoadJob.run(&self) @dynamic {
+    self.image = rl::loadImage(self.path.zstr_tcopy());
+    if (self.image.data == null) return LOAD_ERROR~;
+    self.image.alphaPremultiply();
+}
+
+fn void ImageLoadJob.complete(&self, fault error) @dynamic {
+    defer {
+        rl::unloadImage(self.image);
+        self.path.free(mem);
+    }
+
+    if (error == async::JOB_CANCELLED) return;
+    if (error) {
+        io::printfn("Failed to load image from path: %s | %s", self.path, error);
+        return;
+    }
+
+    rl::Texture2D texture = rl::loadTextureFromImage(self.image);
+    texture.genMipmaps();
+    texture.setFilter(rl::TEXTURE_FILTER_TRILINEAR);
+    texture.setWrap(rl::TEXTURE_WRAP_CLAMP);
+    self.map.set(self.pathHash, texture);
 }

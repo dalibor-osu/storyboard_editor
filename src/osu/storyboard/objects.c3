@@ -64,6 +64,11 @@ fn void? OsbObject.render(&self, rl::Rectangle* view, TextureMap* textureMap, lo
         return;
     }
 
+    ulong textureHash = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
+    rl::Texture2D? texture = textureMap.get(textureHash);
+    if (catch texture) return;
+    if (texture.id == 0) return;
+
     PositionLocal localPos = self.getPositionAt(time);
     ScaleVec scale = self.getScaleAt(time);
     float rotation = self.getRotationAt(time);
@@ -71,8 +76,6 @@ fn void? OsbObject.render(&self, rl::Rectangle* view, TextureMap* textureMap, lo
     bool isHorizontallyFlipped = self.hasParameterAt(FLIP_HORIZONTAL, time);
     bool isVerticallyFlipped = self.hasParameterAt(FLIP_VERTICAL, time);
 
-    ulong textureHash = self.type == SPRITE ? self.info.pathHash : self.getFrameHashAt(time);
-    rl::Texture2D texture = (*textureMap)[textureHash]!;
     rl::Color color = { (char)(osbColor.r * fade), (char)(osbColor.g * fade), (char)(osbColor.b * fade), (char)(fade * 255) };
 
     float width = texture.width * scale.x / util::viewportRatio(view);
