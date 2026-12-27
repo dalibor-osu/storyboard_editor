@@ -1,8 +1,6 @@
 module storyboard_editor::editor;
 
 import rl;
-import std::io;
-import std::collections::map;
 import storyboard_editor::async;
 import storyboard_editor::util::logger;
 import storyboard_editor::editor::scenes;

@@ -1,7 +1,7 @@
 module storyboard_editor::util::iterator;
 
-import std::io::path;
 import std::io::file;
+import std::io::path;
 import storyboard_editor::util::logger;
 
 excuse NO_MORE_ELEMENT;

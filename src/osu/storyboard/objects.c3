@@ -1,14 +1,12 @@
 module storyboard_editor::osu::storyboard;
 
-import std::collections::list;
-import std::io::path;
-import std::sort;
+import rl;
 import std::math;
+import std::sort;
+import std::collections::list;
 import storyboard_editor;
 import storyboard_editor::util;
-import storyboard_editor::editor;
 import storyboard_editor::util::logger;
-import rl;
 
 struct OsbObjectInfo {
     OsbLayer layer;

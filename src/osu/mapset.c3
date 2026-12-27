@@ -1,11 +1,11 @@
 module storyboard_editor::osu::mapset;
 
-import storyboard_editor::util::logger;
+import std::io::file;
 import std::io::path;
 import std::collections::map;
 import std::collections::maybe;
 import storyboard_editor::util;
-import std::io::file;
+import storyboard_editor::util::logger;
 
 excuse INVALID_MAPSET_DIR, OSU_ERROR, LOAD_ERROR;
 

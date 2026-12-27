@@ -1,11 +1,10 @@
 module storyboard_editor::util;
 
 import rl;
-import storyboard_editor;
-import storyboard_editor::editor;
-import storyboard_editor::util::logger;
-import std::hash::a5hash;
 import std::io::path;
+import std::hash::a5hash;
+import storyboard_editor;
+import storyboard_editor::util::logger;
 
 excuse NOT_A_DIR;
 

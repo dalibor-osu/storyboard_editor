@@ -1,12 +1,12 @@
 module storyboard_editor::async;
 
-import storyboard_editor::util::logger;
 import std::math;
-import std::atomic::types;
-import std::thread;
-import std::thread::channel;
-import std::thread::cpu;
 import std::time;
+import std::thread;
+import std::thread::cpu;
+import std::atomic::types;
+import std::thread::channel;
+import storyboard_editor::util::logger;
 
 faultdef JOB_CANCELLED;
 

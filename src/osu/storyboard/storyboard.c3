@@ -1,9 +1,9 @@
 module storyboard_editor::osu::storyboard;
 
-import storyboard_editor::util::logger;
-import std::collections::list;
-import std::io::path;
 import std::sort;
+import std::io::path;
+import std::collections::list;
+import storyboard_editor::util::logger;
 
 struct Storyboard {
     bool isRealFile;

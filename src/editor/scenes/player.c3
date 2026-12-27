@@ -1,17 +1,15 @@
 module storyboard_editor::editor::scenes;
 
 import rl;
-import raygui;
 import std::math;
 import std::io::path;
-import std::collections::map;
-import storyboard_editor::osu::storyboard;
 import storyboard_editor::util;
 import storyboard_editor::async;
 import storyboard_editor::parser;
-import storyboard_editor::editor::audio_handler;
 import storyboard_editor::osu::mapset;
+import storyboard_editor::osu::storyboard;
 import storyboard_editor::editor::components;
+import storyboard_editor::editor::audio_handler;
 
 struct PlayerInitPayload {
     Path mapsetPath;

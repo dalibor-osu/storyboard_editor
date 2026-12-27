@@ -1,7 +1,7 @@
 module storyboard_editor::editor::components;
 
-import rl;
 import raygui;
+import rl;
 import std::collections::list;
 
 alias ButtonCallback = fn void(any payload);

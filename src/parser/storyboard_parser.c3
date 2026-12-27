@@ -1,12 +1,12 @@
 module storyboard_editor::parser;
 
 import std::io;
-import std::io::path;
 import std::io::file;
+import std::io::path;
 import std::collections::list;
 import storyboard_editor::util;
-import storyboard_editor::osu::storyboard;
 import storyboard_editor::util::iterator;
+import storyboard_editor::osu::storyboard;
 
 fn Storyboard*? parseStoryboard(Path filePath) {
     Storyboard* storyboard = mem::new(Storyboard);

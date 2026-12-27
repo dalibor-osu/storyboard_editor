@@ -63,9 +63,7 @@ struct EditorSection {
 }
 
 fn void EditorSection.setDefaults(&self) {
-    *self = {
-        
-    };
+    *self = { };
 }
 
 struct MetadataSection {

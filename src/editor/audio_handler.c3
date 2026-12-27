@@ -1,7 +1,6 @@
 module storyboard_editor::editor::audio_handler;
 
 import rl;
-import std::io::path;
 
 const uint WAV_HEADER_SIZE = 44;
 
