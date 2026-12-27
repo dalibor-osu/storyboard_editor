@@ -7,6 +7,7 @@ import storyboard_editor::util;
 import storyboard_editor::async;
 import storyboard_editor::parser;
 import storyboard_editor::osu::mapset;
+import storyboard_editor::osu::beatmap;
 import storyboard_editor::osu::storyboard;
 import storyboard_editor::editor::components;
 import storyboard_editor::editor::audio_handler;
@@ -30,6 +31,7 @@ struct Player (Scene) {
     char[] musicData;
     JobGroup jobs;
     LoadSpinner loadSpinner;
+    Beatmap* beatmap;
 }
 
 fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
@@ -63,6 +65,9 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
         return LOAD_ERROR~;
     }
 
+
+    Path diffPath = self.mapset.difficulties.value_iter().get(0);
+    self.beatmap = parser::parseBeatmap(diffPath)!;
     self.loadStoryboard()!;
     self.musicData = audio_handler::decodeToWav(self.mapset.audioPath.zstr_tcopy());
     self.ruler.init(self);
@@ -136,6 +141,8 @@ fn void? Player.deinit(&self) @dynamic {
     self.osuPath.free(mem);
     self.osbPath.free(mem);
     self.loadSpinner.deinit();
+    self.beatmap.deinit();
+    mem::free(self.beatmap);
 
     if (self.currentStoryboard != null) {
         self.currentStoryboard.deinit();
@@ -158,20 +165,16 @@ fn void? Player.loadStoryboard(&self) {
         self.unloadStoryboard();
     }
 
-    Path diffPath = self.mapset.difficulties.value_iter().get(0);
-    Storyboard* diffStoryboard = parser::parseStoryboard(diffPath)!;
-    defer {
-        diffStoryboard.deinit();
-        mem::free(diffStoryboard);
-    }
-
+    Storyboard* diffStoryboard = self.beatmap.events.storyboard;
     Storyboard* osbStoryboard = parser::parseStoryboard(self.mapset.osbPath.value)!;
     defer {
-        osbStoryboard.deinit();
-        mem::free(osbStoryboard);
+        if (diffStoryboard != null) {
+            osbStoryboard.deinit();
+            mem::free(osbStoryboard);
+        }
     }
 
-    self.currentStoryboard = diffStoryboard.appendCopy(mem, osbStoryboard)!;
+    self.currentStoryboard = diffStoryboard != null ? diffStoryboard.appendCopy(mem, osbStoryboard)! : osbStoryboard;
 
     defer catch {
         self.currentStoryboard.deinit();

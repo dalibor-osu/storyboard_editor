@@ -1,11 +1,18 @@
 module storyboard_editor::osu::beatmap;
 
 import std::math;
+import std::collections::map;
 import std::collections::list;
 import storyboard_editor::osu;
 import storyboard_editor::util;
 
-struct GeneralSection {
+interface BeatmapSection {
+    fn void setDefaults();
+    fn void init() @optional;
+    fn void deinit() @optional;
+}
+
+struct GeneralSection (BeatmapSection) {
     int countdown;
     int audioLeadIn;
     int previewTime;
@@ -28,7 +35,7 @@ struct GeneralSection {
     OverlayPosition overlayPosition;
 }
 
-fn void GeneralSection.setDefaults(&self) {
+fn void GeneralSection.setDefaults(&self) @dynamic {
     *self = {
         .countdown = 1,
         .audioLeadIn = 0,
@@ -41,32 +48,39 @@ fn void GeneralSection.setDefaults(&self) {
         .letterboxInBreaks = false,
         .widescreenStoryboard = false,
         .samplesMatchPlaybackRate = false,
-        .audioFileName = "",
-        .skinPreference = "",
+        .audioFileName = { },
+        .skinPreference = { },
         .mode = GameMode.OSU,
         .sampleSet = SampleSet.NORMAL,
         .overlayPosition = OverlayPosition.NO_CHANGE
     };
 }
 
-fn void GeneralSection.deinit(&self) {
+fn void GeneralSection.deinit(&self) @dynamic {
     self.audioFileName.free(mem);
     self.skinPreference.free(mem);
 }
 
-struct EditorSection {
+<* Not being used (parsed) for now at least *>
+struct EditorSection (BeatmapSection) {
     int[] bookmarks;
     float distanceSpacing;
     int beatDivisor;
     int gridSize;
     float timelineZoom;
+    float[] velocityPresets;
 }
 
-fn void EditorSection.setDefaults(&self) {
-    *self = { };
+fn void EditorSection.setDefaults(&self) @dynamic {
+    *self = { .bookmarks = { }, .distanceSpacing = 1, .beatDivisor = 1, .gridSize = 1, .timelineZoom = 1, .velocityPresets = { } };
 }
 
-struct MetadataSection {
+fn void EditorSection.deinit(&self) @dynamic {
+    if (self.bookmarks.ptr != null) mem::free(self.bookmarks);
+    if (self.velocityPresets.ptr != null) mem::free(self.velocityPresets);
+}
+
+struct MetadataSection (BeatmapSection) {
     int beatmapId;
     int beatmapSetId;
     String title;
@@ -79,13 +93,52 @@ struct MetadataSection {
     String[] tags;
 }
 
-struct DifficultySection {
+fn void MetadataSection.setDefaults(&self) @dynamic {
+    *self = {
+        .beatmapId = 0,
+        .beatmapSetId = -1,
+        .title = { },
+        .titleUnicode = { },
+        .artist = { },
+        .artistUnicode = { },
+        .creator = { },
+        .version = { },
+        .source = { },
+        .tags = { }
+    };
+}
+
+fn void MetadataSection.deinit(&self) @dynamic {
+    self.title.free(mem);
+    self.titleUnicode.free(mem);
+    self.artist.free(mem);
+    self.artistUnicode.free(mem);
+    self.creator.free(mem);
+    self.version.free(mem);
+    self.source.free(mem);
+
+    foreach (tag : self.tags) tag.free(mem);
+    mem::free(self.tags);
+}
+
+struct DifficultySection (BeatmapSection) {
     float hpDrainRate;
     float circleSize;
     float overallDifficulty;
     float approachRate;
     float sliderMultiplier;
     float sliderTickRate;
+}
+
+fn void DifficultySection.setDefaults(&self) @dynamic {
+    *self = {
+        .hpDrainRate = 5,
+        .circleSize = 5,
+        .overallDifficulty = 5,
+        .approachRate = 5,
+        .sliderMultiplier = 1.4f,
+        .sliderTickRate = 1,
+    };
 }
 
 struct BeatmapVideo {
@@ -101,27 +154,37 @@ struct BeatmapBreak {
     int endTime;
 }
 
-struct EventsSection {
-    struct background {
-        String fileName;
-        int xOffset;
-        int yOffset;
-    }
+struct BeatmapBackground {
+    String fileName;
+    int xOffset;
+    int yOffset;
+}
+
+struct EventsSection (BeatmapSection) {
+    BeatmapBackground background;
     List{BeatmapVideo} videos;
     List{BeatmapBreak} breaks;
-    List{OsbObject} storyboardObjects;
+    Storyboard* storyboard;
 }
 
-fn void EventsSection.init(&self) {
+fn void EventsSection.setDefaults(&self) @dynamic {
+    *self = { .background = { .fileName = { }, .xOffset = 0, .yOffset = 0 }, .storyboard = null };
+}
+
+fn void EventsSection.init(&self) @dynamic {
     self.videos.init(mem);
     self.breaks.init(mem);
-    self.storyboardObjects.init(mem);
 }
 
-fn void EventsSection.deinit(&self) {
+fn void EventsSection.deinit(&self) @dynamic {
+    foreach(video : self.videos) video.fileName.free(mem);
     self.videos.free();
     self.breaks.free();
-    self.storyboardObjects.free();
+    self.background.fileName.free(mem);
+    if (self.storyboard != null) {
+        self.storyboard.deinit();
+        mem::free(self.storyboard);
+    }
 }
 
 struct TimingPoint {
@@ -143,7 +206,7 @@ struct Beatmap {
     DifficultySection difficulty;
     EventsSection events;
     List{TimingPoint} timingPoints;
-    List{Color} colors;
+    HashMap{int, Color} colors;
     // TODO: Hitobjects
 }
 
@@ -157,6 +220,9 @@ fn void Beatmap.deinit(&self) {
     self.colors.free();
 
     self.general.deinit();
+    self.metadata.deinit();
+    self.events.deinit();
+    self.editor.deinit();
 }
 
 fn float Beatmap.getBeatLengthAt(&self, float time) {
@@ -169,7 +235,7 @@ fn float Beatmap.getBeatLengthAt(&self, float time) {
         if (uninheritedPoints.len == 0) return 0;
         if (time <= uninheritedPoints[0].time) return uninheritedPoints[0].beatLength;
         foreach_r (point : uninheritedPoints) {
-            if (point.time < time) return point.beatLength;
+            if (point.time <= time) return point.beatLength;
         }
         unreachable("oopsie woopsie bug in Beatmap.getBeatLengthAt!");
     };

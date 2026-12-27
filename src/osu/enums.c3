@@ -115,6 +115,7 @@ enum OsbObjectType : (String name) {
 }
 
 enum SampleSet : (String name) {
+    NONE { "None" },
     NORMAL { "Normal" },
     SOFT { "Soft" },
     DRUM { "Drum" },
