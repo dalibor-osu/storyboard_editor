@@ -1,8 +1,17 @@
 module storyboard_editor;
 
+import storyboard_editor::config;
 import storyboard_editor::editor;
 
+const String APP_NAME = "storyboard_editor";
+
 fn int runApp(String[] args) {
+    config::load();
+    defer config::free();
+
+    logger::init();
+    defer logger::deinit();
+
     Editor editor;
     if (catch editor.init(mem)) {
         return 1;

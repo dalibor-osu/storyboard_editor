@@ -1,7 +1,9 @@
 module storyboard_editor::util::logger;
 
 import std::io;
+import std::io::file;
 import std::time::datetime;
+import storyboard_editor::config;
 
 enum LogLevel : (String shortcut) {
     DEBUG { "DBG" },
@@ -11,6 +13,41 @@ enum LogLevel : (String shortcut) {
 }
 
 LogLevel currentLogLevel = DEBUG;
+
+File logFile;
+bool logToFile = false;
+
+fn void init() {
+    logToFile = config::getReference().logToFile;
+    if (logToFile) {
+        if (catch excuse = openLogFile()) {
+            logToFile = false;
+            error("Failed to open log file, ignoring file logging | %s", excuse);
+        }
+    }
+}
+
+fn void deinit() {
+    logFile.close();
+}
+
+fn void? openLogFile() => @pool() {
+    String date = datetime::now().format(tmem, DateTimeFormat.RFC3339);
+    String fileName = string::format(tmem, "%s_log.txt", date);
+    Path? logFilePath = path::temp_directory(tmem).append(tmem, storyboard_editor::APP_NAME, fileName);
+    if (catch excuse = logFilePath) {
+        error("Failed to resolve log file dir | %s", excuse);
+        return;
+    }
+
+    File? file = file::open(logFilePath, "w+");
+    if (catch excuse = file) {
+        error("Failed to open log file: %s | %s", logFilePath, excuse);
+        return;
+    }
+
+    logFile = file;
+}
 
 fn void debug(String m, args...) => log(DEBUG, m, ...args);
 fn void info(String m, args...) => log(INFO, m, ...args);
@@ -24,14 +61,16 @@ fn void log(LogLevel l, String f, p...) {
         String time = now.format(tmem, DateTimeFormat.TIMEONLY);
         String ansi = getAnsiColor(l);
         String message = string::format(tmem, f, ...p);
-        io::printfn("%s[%s] %s - %s", ansi, time, l.shortcut, message);
+        io::print(ansi);
+        io::printfn("[%s] %s - %s", time, l.shortcut, message);
+        io::print("\e[0m");
     };
 }
 
 macro String getAnsiColor(LogLevel l) @private {
     switch (l) {
         case DEBUG:   return "\e[1;30m";
-        case INFO:    return "\e[0m";
+        case INFO:    return "";
         case WARNING: return "\e[1;33m";
         case ERROR:   return "\e[1;31m";
     }

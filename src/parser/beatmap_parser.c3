@@ -27,11 +27,11 @@ fn Beatmap*? parseBeatmap(Path filePath) {
         if (lineTrimmed.starts_with("osu file format")) continue;
 
         switch (lineTrimmed) {
-            case "[General]":      beatmap.general = parseGeneralSection(&iterator, beatmap)!;
             case "[Editor]":       beatmap.editor = parseEditorSection(&iterator)!;
             case "[Metadata]":     beatmap.metadata = parseMetadataSection(&iterator)!;
             case "[Difficulty]":   beatmap.difficulty = parseDifficultySection(&iterator)!;
             case "[Events]":       beatmap.events = parseEventsSection(&iterator)!;
+            case "[General]":      parseGeneralSection(&iterator, beatmap)!;
             case "[TimingPoints]": parseTimingPoints(&iterator, beatmap)!;
             case "[Colours]":      parseColors(&iterator, beatmap)!;
             case "[HitObjects]":   parseHitObjects(&iterator)!;
@@ -90,7 +90,7 @@ macro @setupKeyValueSectionParsing(
     };
 }
 
-fn GeneralSection? parseGeneralSection(FileLineIterator* iterator, Beatmap* beatmap) @private {
+fn void? parseGeneralSection(FileLineIterator* iterator, Beatmap* beatmap) @private {
     GeneralSection generalSection = @setupKeyValueSectionParsing(
         GeneralSection,
         iterator ; GeneralSection* section, String line, String lineTrimmed, String key, String value, String valueTrimmed
@@ -119,11 +119,13 @@ fn GeneralSection? parseGeneralSection(FileLineIterator* iterator, Beatmap* beat
         }
     }!;
 
+    defer catch generalSection.deinit();
+
     if (generalSection.audioFileName.len > 0) {
         beatmap.audioPath = beatmap.filePath.parent().append(mem, generalSection.audioFileName)!;
     }
 
-    return generalSection;
+    beatmap.general = generalSection;
 }
 
 fn EditorSection? parseEditorSection(FileLineIterator* iterator) {
