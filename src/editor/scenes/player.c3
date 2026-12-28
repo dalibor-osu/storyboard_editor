@@ -69,7 +69,11 @@ fn void? Player.init(&self, Editor* editor, any initPayload) @dynamic {
     Path diffPath = self.mapset.difficulties.value_iter().get(0);
     self.beatmap = parser::parseBeatmap(diffPath)!;
     self.loadStoryboard()!;
-    self.musicData = audio_handler::decodeToWav(self.mapset.audioPath.zstr_tcopy());
+
+    ZString audioPath = self.beatmap.audioPath.zstr_copy(mem);
+    defer mem::free(audioPath);
+
+    self.musicData = audio_handler::decodeToWav(audioPath);
     self.ruler.init(self);
 }
 

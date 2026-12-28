@@ -1,6 +1,7 @@
 module storyboard_editor::osu::beatmap;
 
 import std::math;
+import std::io::path;
 import std::collections::map;
 import std::collections::list;
 import storyboard_editor::osu;
@@ -200,6 +201,8 @@ struct TimingPoint {
 
 <* Represents a single beatmap difficulty *>
 struct Beatmap {
+    Path filePath;
+    Path audioPath;
     GeneralSection general;
     EditorSection editor;
     MetadataSection metadata;
@@ -210,12 +213,15 @@ struct Beatmap {
     // TODO: Hitobjects
 }
 
-fn void Beatmap.init(&self) {
+fn void Beatmap.init(&self, Path filePath) {
     self.timingPoints.init(mem);
     self.colors.init(mem);
+    self.filePath = filePath.copy(mem);
 }
 
 fn void Beatmap.deinit(&self) {
+    self.filePath.free(mem);
+    self.audioPath.free(mem);
     self.timingPoints.free();
     self.colors.free();
 

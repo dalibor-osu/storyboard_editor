@@ -11,7 +11,6 @@ excuse INVALID_MAPSET_DIR, OSU_ERROR, LOAD_ERROR;
 
 struct Mapset {
     Path root;
-    Path audioPath;
     Maybe{Path} osbPath;
     HashMap{String, Path} difficulties;
 }
@@ -42,25 +41,10 @@ fn void? Mapset.init(&self, Path root) {
     if (try osbPath = resolveOsbPath(self.root)) {
         self.osbPath.set(osbPath);
     }
-
-    String? audioFileName = resolveAudioPathFromOsuFile(osuFiles.first());
-    if (catch excuse = audioFileName) {
-        logger::error("Failed to resolve audio file name | %s", excuse.description);
-        return LOAD_ERROR~;
-    }
-    defer audioFileName.free(mem);
-
-    Path? audioPath = self.root.append(mem, audioFileName);
-    if (catch excuse = audioPath) {
-        logger::error("Failed to resolve audio path (append) | %s", excuse);
-        return excuse~;
-    }
-    self.audioPath = audioPath;
 }
 
 fn void Mapset.deinit(&self) {
     self.root.free(mem);
-    self.audioPath.free(mem);
     self.difficulties.@each(; key, value) {
         value.free(mem);
     };
@@ -89,9 +73,9 @@ fn Path? resolveFileWithExtensionPath(Path basePath, String extension) @private 
     };
 }
 
-fn Path? resolveOsbPath(Path basePath) @private => resolveFileWithExtensionPath(basePath, ".osb");
-fn Path? resolveOsuPath(Path basePath) @private => resolveFileWithExtensionPath(basePath, ".osu");
-fn bool validateMapsetDir(Path basePath) @private {
+fn Path? resolveOsbPath(Path basePath) => resolveFileWithExtensionPath(basePath, ".osb");
+fn Path? resolveOsuPath(Path basePath) => resolveFileWithExtensionPath(basePath, ".osu");
+fn bool validateMapsetDir(Path basePath) {
     @pool() {
         if (!path::is_dir(basePath)) return false;
         Path? osuPath = resolveOsuPath(basePath);
@@ -103,12 +87,12 @@ fn bool validateMapsetDir(Path basePath) @private {
     };
 }
 
-fn String? resolveAudioPathFromOsuFile(Path osuPath) @private => resolveStringValueFromOsuFile(osuPath, "AudioFilename");
+fn String? resolveAudioPathFromOsuFile(Path osuPath) => resolveStringValueFromOsuFile(osuPath, "AudioFilename");
 
-fn float? resloveFloatValueFromOsuFile(Path osuPath, String key) @private => resolveStringValueFromOsuFile(osuPath, key).to_float();
-fn float? resloveFloatIntFromOsuFile(Path osuPath, String key) @private => resolveStringValueFromOsuFile(osuPath, key).to_int();
+fn float? resloveFloatValueFromOsuFile(Path osuPath, String key) => resolveStringValueFromOsuFile(osuPath, key).to_float();
+fn float? resloveFloatIntFromOsuFile(Path osuPath, String key) => resolveStringValueFromOsuFile(osuPath, key).to_int();
 
-fn String? resolveStringValueFromOsuFile(Path osuPath, String key) @private {
+fn String? resolveStringValueFromOsuFile(Path osuPath, String key) {
     File? f = file::open(osuPath, "rb");
     if (catch excuse = f) {
         logger::error("Failed to open file: %s", osuPath);

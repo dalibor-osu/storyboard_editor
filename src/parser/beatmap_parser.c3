@@ -10,7 +10,7 @@ import storyboard_editor::util::iterator;
 fn Beatmap*? parseBeatmap(Path filePath) {
     Beatmap* beatmap = mem::new(Beatmap);
     defer catch mem::free(beatmap);
-    beatmap.init();
+    beatmap.init(filePath);
     defer catch beatmap.deinit();
 
     FileLineIterator iterator;
@@ -27,7 +27,7 @@ fn Beatmap*? parseBeatmap(Path filePath) {
         if (lineTrimmed.starts_with("osu file format")) continue;
 
         switch (lineTrimmed) {
-            case "[General]":      beatmap.general = parseGeneralSection(&iterator)!;
+            case "[General]":      beatmap.general = parseGeneralSection(&iterator, beatmap)!;
             case "[Editor]":       beatmap.editor = parseEditorSection(&iterator)!;
             case "[Metadata]":     beatmap.metadata = parseMetadataSection(&iterator)!;
             case "[Difficulty]":   beatmap.difficulty = parseDifficultySection(&iterator)!;
@@ -90,8 +90,8 @@ macro @setupKeyValueSectionParsing(
     };
 }
 
-fn GeneralSection? parseGeneralSection(FileLineIterator* iterator) @private {
-    return @setupKeyValueSectionParsing(
+fn GeneralSection? parseGeneralSection(FileLineIterator* iterator, Beatmap* beatmap) @private {
+    GeneralSection generalSection = @setupKeyValueSectionParsing(
         GeneralSection,
         iterator ; GeneralSection* section, String line, String lineTrimmed, String key, String value, String valueTrimmed
     ) {
@@ -117,7 +117,13 @@ fn GeneralSection? parseGeneralSection(FileLineIterator* iterator) @private {
             case "AlwaysShowPlayfield":      logger::warning("Skipping deprecated option: %s", key);
             default:                         logger::warning("Skipping unknown key in [General] section: %s", key);
         }
-    };
+    }!;
+
+    if (generalSection.audioFileName.len > 0) {
+        beatmap.audioPath = beatmap.filePath.parent().append(mem, generalSection.audioFileName)!;
+    }
+
+    return generalSection;
 }
 
 fn EditorSection? parseEditorSection(FileLineIterator* iterator) {
