@@ -40,7 +40,7 @@ fn void? openLogFile() => @pool() {
         return;
     }
 
-    File? file = file::open(logFilePath, "w+");
+    File? file = file::open(logFilePath, "a+");
     if (catch excuse = file) {
         error("Failed to open log file: %s | %s", logFilePath, excuse);
         return;
@@ -61,9 +61,16 @@ fn void log(LogLevel l, String f, p...) {
         String time = now.format(tmem, DateTimeFormat.TIMEONLY);
         String ansi = getAnsiColor(l);
         String message = string::format(tmem, f, ...p);
+        String finalLog = string::format(tmem, "[%s] %s - %s", time, l.shortcut, message);
         io::print(ansi);
         io::printfn("[%s] %s - %s", time, l.shortcut, message);
         io::print("\e[0m");
+        if (!logToFile) return;
+        if (catch excuse = logFile.write(finalLog)) {
+            io::print(getAnsiColor(LogLevel.ERROR));
+            io::printfn("[%s] %s - %s", time, LogLevel.ERROR.shortcut, message);
+            io::print("\e[0m");
+        }
     };
 }
 
