@@ -25,10 +25,13 @@ struct AudioHandler {
     bool isMusicPlaying;
     rl::Music music;
     char[] musicData;
+    float volume;
 }
 
 fn AudioHandler* AudioHandler.init(&self) {
     self.isMusicLoaded = false;
+    self.volume = 0.5f;
+    rl::setMasterVolume(self.volume);
     return self;
 }
 
@@ -105,6 +108,14 @@ fn void AudioHandler.updateMusic(&self) {
 fn float AudioHandler.getMusicTime(&self) {
     if (!self.isMusicLoaded) return 0;
     return self.music.getTimePlayed();
+}
+
+fn void AudioHandler.increaseVolume(&self, float by) {
+    self.volume += by;
+    if (self.volume < 0) self.volume = 0;
+    if (self.volume > 1) self.volume = 1;
+
+    rl::setMasterVolume(self.volume);
 }
 
 // #thanksClaude

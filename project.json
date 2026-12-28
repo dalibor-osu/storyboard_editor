@@ -14,7 +14,6 @@
       "type": "executable"
     }
   },
-  "test-sources": ["test/**"],
   "cpu": "generic",
   "opt": "O1",
   "wincrt": "dynamic"

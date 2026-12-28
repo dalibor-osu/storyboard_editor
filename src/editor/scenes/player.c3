@@ -250,7 +250,6 @@ fn void Player.unloadTextures(&self) {
 const double SCROLL_CHAIN_SECONDS = 0.5;
 
 fn void? handleInput(Player* self) @private {
-    static float scrollTarget;
     static double lastScrollTime = -1;
 
     AudioHandler* audioHandler = &self.editor.audio;
@@ -258,21 +257,11 @@ fn void? handleInput(Player* self) @private {
     float wheelMove = rl::getMouseWheelMove();
     float totalMusicTime = audioHandler.music.getTimeLength();
 
-    float bpm = 170; // TODO: for dj_mag testing only
-    float offset = 1.391;
-    float beatLengthSeconds = 60 / bpm;
+    float beatLengthSeconds = self.beatmap.getBeatLengthSecondsAt(time * 1000);
+    float offset = self.beatmap.getAudioOffset();
 
     if (wheelMove != 0) {
-        int divisor = rl::isKeyDown(rl::KEY_LEFT_SHIFT) ? 1 : 4;
-        double now = rl::getTime();
-        if (now - lastScrollTime < SCROLL_CHAIN_SECONDS) time = scrollTarget;
-        time = wheelMove > 0
-            ? getPreviousBeat(time, offset, beatLengthSeconds, divisor)
-            : getNextBeat(time, offset, beatLengthSeconds, divisor);
-        time = math::clamp(time, 0.0f, totalMusicTime);
-        audioHandler.seekMusic(time);
-        scrollTarget = time;
-        lastScrollTime = now;
+        handleWheelMove(self, &time, totalMusicTime, beatLengthSeconds, offset, &lastScrollTime, wheelMove);
     }
 
     if (rl::isKeyPressed(rl::KEY_SPACE)) {
@@ -295,6 +284,34 @@ fn void? handleInput(Player* self) @private {
         self.editor.scene.requestSceneSwitch(MAIN_MENU, null);
         audioHandler.unloadMusic();
     }
+}
+
+fn void handleWheelMove(
+    Player* self,
+    float* time,
+    float totalMusicTime,
+    float beatLengthSeconds,
+    float offset,
+    double* lastScrollTime,
+    float wheelMove
+) @private {
+    static float scrollTarget;
+    if (rl::isKeyDown(rl::KEY_LEFT_ALT)) {
+        float by = wheelMove > 0 ? 0.1f : -0.1f;
+        self.editor.audio.increaseVolume(by);
+        return;
+    }
+
+    int divisor = rl::isKeyDown(rl::KEY_LEFT_SHIFT) ? 1 : 4;
+    double now = rl::getTime();
+    if (now - *lastScrollTime < SCROLL_CHAIN_SECONDS) *time = scrollTarget;
+    *time = wheelMove > 0
+        ? getPreviousBeat(*time, offset, beatLengthSeconds, divisor)
+        : getNextBeat(*time, offset, beatLengthSeconds, divisor);
+    *time = math::clamp(*time, 0.0f, totalMusicTime);
+    self.editor.audio.seekMusic(*time);
+    scrollTarget = *time;
+    *lastScrollTime = now;
 }
 
 <*

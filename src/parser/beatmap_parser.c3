@@ -287,7 +287,7 @@ fn void? parseColors(FileLineIterator* iterator, Beatmap* beatmap) {
         String[] colorSplit = split[1].trim().split(mem, ",");
         defer mem::free(colorSplit);
 
-        if (split.len != 3) {
+        if (colorSplit.len != 3) {
             logger::warning("Invalid color value: %s", lineTrimmed);
             continue;
         }

@@ -57,6 +57,7 @@ fn void? Editor.runRenderLoop(&self) {
         rl::beginDrawing();
         rl::clearBackground(rl::BLACK);
         self.scene.render(&ui)!;
+        rl::drawFps(10, 10);
         rl::endDrawing();
     }
 }

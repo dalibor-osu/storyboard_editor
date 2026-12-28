@@ -21,12 +21,11 @@ fn void TimeRuler.update(&self) {
 
 fn void TimeRuler.render(&self, UiContext* ui) {
     Vector2 uiSize = ui.size();
-    float bpm = 170; // TODO: for dj_mag testing only
-    float offset = 1.391;
     float time = self.player.editor.audio.getMusicTime();
     float beatsOnScreen = 4 * 2;
 
-    float beatLengthSeconds = 60 / bpm;
+    float offset = self.player.beatmap.getAudioOffset();
+    float beatLengthSeconds = self.player.beatmap.getBeatLengthSecondsAt(time);
     float beatScreenWidth = uiSize.x / beatsOnScreen;
     float center = uiSize.x / 2;
 

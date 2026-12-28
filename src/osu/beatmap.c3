@@ -231,9 +231,20 @@ fn void Beatmap.deinit(&self) {
     self.editor.deinit();
 }
 
+macro TimingPoint[] Beatmap.getUninheritedPoints(
+    &self,
+    Allocator allocator
+) => array::@filter(tmem, self.timingPoints.array_view(), fn (e, u) => e.uninherited);
+
+macro float Beatmap.getAudioOffset(&self) => @pool() {
+    TimingPoint[] timingPoints = self.getUninheritedPoints(tmem);
+    if (timingPoints.len < 1) return 0;
+    return timingPoints[0].time;
+}
+
 fn float Beatmap.getBeatLengthAt(&self, float time) {
     @pool() {
-        TimingPoint[] uninheritedPoints = array::@filter(tmem, self.timingPoints.array_view(), fn (e, u) => e.uninherited);
+        TimingPoint[] uninheritedPoints = self.getUninheritedPoints(tmem);
 
         // First check because this is mostly likely to happen (micro-optimization is my passion)
         if (uninheritedPoints.len == 1) return uninheritedPoints[0].beatLength;
@@ -246,6 +257,8 @@ fn float Beatmap.getBeatLengthAt(&self, float time) {
         unreachable("oopsie woopsie bug in Beatmap.getBeatLengthAt!");
     };
 }
+
+macro float Beatmap.getBeatLengthSecondsAt(&self, float time) => self.getBeatLengthAt(time) / 1000;
 
 macro float Beatmap.getBpmAt(&self, float time) => beatLengthToBpm(self.getBeatLengthAt(time));
 
